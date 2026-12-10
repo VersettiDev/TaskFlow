@@ -27,6 +27,7 @@ interface TaskStoreState extends PersistedTaskState {
   duplicateTask: (taskId: string) => TaskItem | null;
   updateTaskStatus: (taskId: string, status: TaskStatus) => void;
   updateTaskPriority: (taskId: string, priority: TaskPriority) => void;
+  commitBoardTasks: (nextTasks: TaskItem[], feedbackMessage?: string) => void;
   pushToast: (message: string, variant?: ToastMessage["variant"]) => void;
   dismissToast: (toastId: string) => void;
 }
@@ -205,6 +206,13 @@ export const useTaskStore = create<TaskStoreState>()(
           `Prioridade de ${target.code} alterada para ${priorityLabels[priority]}`,
           "info",
         );
+      },
+
+      commitBoardTasks: (nextTasks, feedbackMessage) => {
+        set({ tasks: nextTasks });
+        if (feedbackMessage) {
+          get().pushToast(feedbackMessage, "info");
+        }
       },
     }),
     {

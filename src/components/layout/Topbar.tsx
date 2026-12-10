@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   Bell,
   Code2,
@@ -11,14 +11,20 @@ import {
   UserPlus,
   X,
 } from "lucide-react";
+import { PriorityBadge } from "@/components/ui/PriorityBadge";
 import { TaskFlowLogo } from "@/components/ui/TaskFlowLogo";
-import type { TopbarTab } from "@/types/taskflow";
+import { KANBAN_COLUMNS } from "@/data/mock-data";
+import { matchesTaskSearch } from "@/lib/task-filters";
+import type { TaskItem, TopbarTab } from "@/types/taskflow";
 
 interface TopbarProps {
   tabs: TopbarTab[];
   activeTabId: string;
   searchQuery: string;
+  tasks: TaskItem[];
   onSearchChange: (value: string) => void;
+  onSelectSearchTask: (task: TaskItem) => void;
+  onOpenGlobalSearch: () => void;
   onSelectTab: (tabId: string) => void;
   onCloseTab: (tabId: string) => void;
   onToggleMobileSidebar: () => void;
@@ -28,11 +34,38 @@ export function Topbar({
   tabs,
   activeTabId,
   searchQuery,
+  tasks,
   onSearchChange,
+  onSelectSearchTask,
+  onOpenGlobalSearch,
   onSelectTab,
   onCloseTab,
   onToggleMobileSidebar,
 }: TopbarProps) {
+  const [searchFocused, setSearchFocused] = useState(false);
+  const searchBoxRef = useRef<HTMLDivElement>(null);
+
+  const quickResults = useMemo(() => {
+    if (!searchQuery.trim()) return [];
+    return tasks.filter((task) => matchesTaskSearch(task, searchQuery)).slice(0, 6);
+  }, [tasks, searchQuery]);
+
+  const showQuickDropdown = searchFocused && searchQuery.trim().length > 0;
+
+  useEffect(() => {
+    if (!showQuickDropdown) return;
+    const handleClickOutside = (event: MouseEvent) => {
+      if (
+        searchBoxRef.current &&
+        !searchBoxRef.current.contains(event.target as Node)
+      ) {
+        setSearchFocused(false);
+      }
+    };
+    window.addEventListener("mousedown", handleClickOutside);
+    return () => window.removeEventListener("mousedown", handleClickOutside);
+  }, [showQuickDropdown]);
+
   return (
     <header className="flex h-[48px] shrink-0 items-center justify-between border-b border-[#22232a] bg-[#121316] px-3">
       {/* Bloco esquerdo: marca TaskFlow + busca alinhada à sidebar */}
@@ -46,7 +79,10 @@ export function Topbar({
           <Menu className="h-4 w-4" />
         </button>
 
-        <div className="flex items-center gap-3 md:w-[204px] md:pr-2">
+        <div
+          ref={searchBoxRef}
+          className="relative flex items-center gap-3 md:w-[204px] md:pr-2"
+        >
           <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md">
             <TaskFlowLogo className="h-[22px] w-[22px]" />
           </div>
@@ -56,12 +92,98 @@ export function Topbar({
             <input
               type="text"
               value={searchQuery}
-              onChange={(e) => onSearchChange(e.target.value)}
+              onFocus={() => setSearchFocused(true)}
+              onChange={(e) => {
+                onSearchChange(e.target.value);
+                setSearchFocused(true);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Escape") {
+                  setSearchFocused(false);
+                } else if (e.key === "Enter" && quickResults.length > 0) {
+                  e.preventDefault();
+                  setSearchFocused(false);
+                  onSelectSearchTask(quickResults[0]);
+                }
+              }}
               placeholder="Buscar"
               aria-label="Buscar tarefas"
               className="w-full bg-transparent text-[12px] text-[#eceef4] placeholder:text-[#6e717e] focus:outline-none"
             />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => onSearchChange("")}
+                aria-label="Limpar busca"
+                className="ml-1 text-[#6e717e] hover:text-[#eceef4]"
+              >
+                <X className="h-3 w-3" />
+              </button>
+            )}
           </label>
+
+          {/* Resultados instantâneos na busca da topbar */}
+          {showQuickDropdown && (
+            <div className="absolute top-[36px] left-10 z-50 w-[310px] rounded-[10px] border border-[#2c2e38] bg-[#181920] p-1.5 shadow-2xl sm:w-[370px]">
+              <div className="flex items-center justify-between px-2 py-1 text-[10.5px] font-medium tracking-wide text-[#6d707d] uppercase">
+                <span>Resultados ({quickResults.length})</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearchFocused(false);
+                    onOpenGlobalSearch();
+                  }}
+                  className="text-[#7888ff] normal-case hover:underline"
+                >
+                  Abrir pesquisa global (⌘K)
+                </button>
+              </div>
+
+              {quickResults.length === 0 ? (
+                <p className="px-2.5 py-4 text-center text-[12px] text-[#757885]">
+                  Nenhuma tarefa encontrada.
+                </p>
+              ) : (
+                <ul className="max-h-[260px] space-y-0.5 overflow-y-auto">
+                  {quickResults.map((task) => {
+                    const col = KANBAN_COLUMNS.find(
+                      (item) => item.id === task.status,
+                    );
+                    return (
+                      <li key={task.id}>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSearchFocused(false);
+                            onSelectSearchTask(task);
+                          }}
+                          className="flex w-full items-center justify-between gap-2 rounded-[7px] px-2.5 py-2 text-left transition-colors hover:bg-[#23252f]"
+                        >
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-1.5">
+                              <span
+                                className="h-[6px] w-[6px] shrink-0 rounded-full"
+                                style={{
+                                  backgroundColor: col?.dotColor ?? "#8a8d9a",
+                                }}
+                              />
+                              <span className="text-[10.5px] font-medium text-[#7c8090] uppercase">
+                                {task.code}
+                              </span>
+                              <span className="truncate text-[12.5px] font-medium text-[#eceef4]">
+                                {task.title}
+                              </span>
+                            </div>
+                          </div>
+                          <PriorityBadge priority={task.priority} />
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </div>
+          )}
         </div>
 
         {/* Abas abertas na topbar */}

@@ -43,6 +43,22 @@ export interface TaskFormPayload {
   subtasks: SubtaskItem[];
 }
 
+export type DeadlineFilterPreset =
+  | "all"
+  | "overdue"
+  | "today"
+  | "next7"
+  | "this_month"
+  | "custom";
+
+export interface TaskFilters {
+  statuses: TaskStatus[];
+  priorities: TaskPriority[];
+  assigneeIds: string[];
+  deadlinePreset: DeadlineFilterPreset;
+  customDateISO: string;
+}
+
 export interface ToastMessage {
   id: string;
   message: string;

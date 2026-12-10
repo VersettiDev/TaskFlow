@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
+import { BoardFilterBar } from "@/components/board/BoardFilterBar";
 import { DeleteConfirmModal } from "@/components/board/DeleteConfirmModal";
 import { KanbanBoard } from "@/components/board/KanbanBoard";
 import { ProjectHeader } from "@/components/board/ProjectHeader";
@@ -8,6 +9,7 @@ import { TaskFormModal } from "@/components/board/TaskFormModal";
 import { ViewTabs } from "@/components/board/ViewTabs";
 import { Sidebar } from "@/components/layout/Sidebar";
 import { Topbar } from "@/components/layout/Topbar";
+import { GlobalSearchModal } from "@/components/search/GlobalSearchModal";
 import { ToastContainer } from "@/components/ui/ToastContainer";
 import { SecondaryViewNotice } from "@/components/views/SecondaryViewNotice";
 import {
@@ -16,10 +18,16 @@ import {
   INITIAL_TOPBAR_TABS,
   KANBAN_COLUMNS,
 } from "@/data/mock-data";
+import {
+  DEFAULT_TASK_FILTERS,
+  matchesTaskFilters,
+  matchesTaskSearch,
+} from "@/lib/task-filters";
 import { useTaskStore } from "@/store/useTaskStore";
 import type {
   BoardViewTabId,
   SidebarNavId,
+  TaskFilters,
   TaskFormPayload,
   TaskItem,
   TaskStatus,
@@ -53,18 +61,20 @@ export function AppShell() {
   const duplicateTask = useTaskStore((state) => state.duplicateTask);
   const updateTaskStatus = useTaskStore((state) => state.updateTaskStatus);
   const updateTaskPriority = useTaskStore((state) => state.updateTaskPriority);
+  const commitBoardTasks = useTaskStore((state) => state.commitBoardTasks);
 
   const [topbarTabs, setTopbarTabs] =
     useState<TopbarTab[]>(INITIAL_TOPBAR_TABS);
   const [activeTopbarTabId, setActiveTopbarTabId] = useState<string>("design");
   const [searchQuery, setSearchQuery] = useState<string>("");
+  const [filters, setFilters] = useState<TaskFilters>(DEFAULT_TASK_FILTERS);
   const [activeNav, setActiveNav] = useState<SidebarNavId>("tasks");
   const [activeProjectId, setActiveProjectId] =
     useState<string>("minimal-finance");
   const [activeViewTab, setActiveViewTab] = useState<BoardViewTabId>("board");
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState<boolean>(false);
 
-  // Estados de modais para CRUD de tarefas
+  // Modais de CRUD e pesquisa global (Ctrl/Cmd + K)
   const [isTaskModalOpen, setIsTaskModalOpen] = useState<boolean>(false);
   const [taskToEdit, setTaskToEdit] = useState<TaskItem | null>(null);
   const [defaultCreateStatus, setDefaultCreateStatus] =
@@ -72,12 +82,26 @@ export function AppShell() {
   const [taskPendingDelete, setTaskPendingDelete] = useState<TaskItem | null>(
     null,
   );
+  const [isGlobalSearchOpen, setIsGlobalSearchOpen] = useState<boolean>(false);
 
-  // Reidrata o estado persistido no LocalStorage somente após montagem no cliente,
-  // evitando divergências de hidratação SSR no Next.js.
+  // Reidrata o estado persistido no LocalStorage somente após montagem no cliente.
   useEffect(() => {
     void useTaskStore.persist.rehydrate();
   }, []);
+
+  // Atalho global Ctrl + K ou Cmd + K para pesquisa global.
+  useEffect(() => {
+    const handleGlobalShortcut = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        if (!event.repeat && !isTaskModalOpen && !taskPendingDelete) {
+          setIsGlobalSearchOpen((prev) => !prev);
+        }
+      }
+    };
+    window.addEventListener("keydown", handleGlobalShortcut);
+    return () => window.removeEventListener("keydown", handleGlobalShortcut);
+  }, [isTaskModalOpen, taskPendingDelete]);
 
   const activeProject = useMemo(
     () =>
@@ -86,18 +110,15 @@ export function AppShell() {
     [activeProjectId],
   );
 
-  const filteredTasks = useMemo(() => {
-    const query = searchQuery.trim().toLowerCase();
-    if (!query) return tasks;
-
-    return tasks.filter(
-      (task) =>
-        task.title.toLowerCase().includes(query) ||
-        task.code.toLowerCase().includes(query) ||
-        task.organization.toLowerCase().includes(query) ||
-        (task.description?.toLowerCase().includes(query) ?? false),
-    );
-  }, [tasks, searchQuery]);
+  const filteredTasks = useMemo(
+    () =>
+      tasks.filter(
+        (task) =>
+          matchesTaskSearch(task, searchQuery) &&
+          matchesTaskFilters(task, filters),
+      ),
+    [tasks, searchQuery, filters],
+  );
 
   const handleCloseTopbarTab = (tabId: string) => {
     setTopbarTabs((prev) => {
@@ -143,13 +164,25 @@ export function AppShell() {
     setTaskPendingDelete(null);
   };
 
+  const handleClearAllFilters = () => {
+    setFilters(DEFAULT_TASK_FILTERS);
+    setSearchQuery("");
+  };
+
   return (
     <div className="flex h-screen w-screen flex-col overflow-hidden bg-[#121316] text-[#eceef4]">
       <Topbar
         tabs={topbarTabs}
         activeTabId={activeTopbarTabId}
         searchQuery={searchQuery}
+        tasks={tasks}
         onSearchChange={setSearchQuery}
+        onSelectSearchTask={(task) => {
+          setActiveNav("tasks");
+          setActiveViewTab("board");
+          handleOpenEditModal(task);
+        }}
+        onOpenGlobalSearch={() => setIsGlobalSearchOpen(true)}
         onSelectTab={setActiveTopbarTabId}
         onCloseTab={handleCloseTopbarTab}
         onToggleMobileSidebar={() => setMobileSidebarOpen((prev) => !prev)}
@@ -162,6 +195,7 @@ export function AppShell() {
           teams={INITIAL_TEAMS}
           projects={INITIAL_PROJECTS}
           mobileOpen={mobileSidebarOpen}
+          onOpenGlobalSearch={() => setIsGlobalSearchOpen(true)}
           onSelectNav={handleSelectNav}
           onSelectProject={(projectId) => {
             setActiveProjectId(projectId);
@@ -184,16 +218,30 @@ export function AppShell() {
               />
 
               {activeViewTab === "board" ? (
-                <KanbanBoard
-                  columns={KANBAN_COLUMNS}
-                  tasks={filteredTasks}
-                  onAddTaskInColumn={handleOpenCreateModal}
-                  onEditTask={handleOpenEditModal}
-                  onDuplicateTask={duplicateTask}
-                  onRequestDeleteTask={setTaskPendingDelete}
-                  onChangeStatus={updateTaskStatus}
-                  onChangePriority={updateTaskPriority}
-                />
+                <>
+                  <BoardFilterBar
+                    filters={filters}
+                    searchQuery={searchQuery}
+                    visibleCount={filteredTasks.length}
+                    totalCount={tasks.length}
+                    onChangeFilters={setFilters}
+                    onClearSearch={() => setSearchQuery("")}
+                    onClearAll={handleClearAllFilters}
+                  />
+                  <KanbanBoard
+                    columns={KANBAN_COLUMNS}
+                    allTasks={tasks}
+                    searchQuery={searchQuery}
+                    filters={filters}
+                    onCommitBoardTasks={commitBoardTasks}
+                    onAddTaskInColumn={handleOpenCreateModal}
+                    onEditTask={handleOpenEditModal}
+                    onDuplicateTask={duplicateTask}
+                    onRequestDeleteTask={setTaskPendingDelete}
+                    onChangeStatus={updateTaskStatus}
+                    onChangePriority={updateTaskPriority}
+                  />
+                </>
               ) : (
                 <SecondaryViewNotice
                   title={`Visualização "${VIEW_TAB_LABELS[activeViewTab]}"`}
@@ -230,6 +278,20 @@ export function AppShell() {
         task={taskPendingDelete}
         onCancel={() => setTaskPendingDelete(null)}
         onConfirm={handleConfirmDelete}
+      />
+
+      <GlobalSearchModal
+        isOpen={isGlobalSearchOpen}
+        tasks={tasks}
+        initialQuery={searchQuery}
+        onClose={() => setIsGlobalSearchOpen(false)}
+        onSelectTask={(task) => {
+          setIsGlobalSearchOpen(false);
+          setActiveNav("tasks");
+          setActiveViewTab("board");
+          handleOpenEditModal(task);
+        }}
+        onCreateTask={() => handleOpenCreateModal("todo")}
       />
 
       <ToastContainer />

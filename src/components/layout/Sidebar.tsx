@@ -24,6 +24,7 @@ interface SidebarProps {
   teams: TeamItem[];
   projects: ProjectItem[];
   mobileOpen: boolean;
+  onOpenGlobalSearch: () => void;
   onSelectNav: (navId: SidebarNavId) => void;
   onSelectProject: (projectId: string) => void;
   onCloseMobile: () => void;
@@ -47,6 +48,7 @@ export function Sidebar({
   teams,
   projects,
   mobileOpen,
+  onOpenGlobalSearch,
   onSelectNav,
   onSelectProject,
   onCloseMobile,
@@ -59,6 +61,10 @@ export function Sidebar({
       {/* Ações rápidas */}
       <button
         type="button"
+        onClick={() => {
+          onCloseMobile();
+          onOpenGlobalSearch();
+        }}
         className="flex h-[34px] w-full items-center justify-between rounded-[8px] border border-[#26272e] bg-[#18191e] px-2.5 text-[12.5px] text-[#cfd2dc] transition-colors hover:border-[#30323c] hover:bg-[#1e2027]"
       >
         <span className="flex items-center gap-2">
