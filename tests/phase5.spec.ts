@@ -168,7 +168,7 @@ test("visão geral calcula indicadores, distribuições e conclusão reais do pr
     status.getByRole("button", { name: "A fazer: 3 tarefas (38%)" }),
   ).toBeVisible();
   await expect(
-    status.getByRole("button", { name: "Em andamento: 1 tarefas (13%)" }),
+    status.getByRole("button", { name: "Em andamento: 1 tarefa (13%)" }),
   ).toBeVisible();
   await expect(
     metric(page, "Tarefas por prioridade").getByRole("button", {

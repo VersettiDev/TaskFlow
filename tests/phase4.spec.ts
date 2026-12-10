@@ -741,6 +741,9 @@ test("gerencia membros e propaga edição e substituição para tarefas, equipes
   await page
     .getByRole("button", { name: "Configurações", exact: true })
     .click();
+  await page
+    .getByRole("button", { name: "Gerenciar membros", exact: true })
+    .click();
   await page.getByRole("button", { name: "Novo membro", exact: true }).click();
   await page.getByLabel("Nome do membro *", { exact: true }).fill("Carla Lima");
   await page.getByRole("button", { name: "Criar membro", exact: true }).click();
@@ -768,6 +771,9 @@ test("gerencia membros e propaga edição e substituição para tarefas, equipes
   ).toContainText("Ana Ribeiro");
   await page
     .getByRole("button", { name: "Configurações", exact: true })
+    .click();
+  await page
+    .getByRole("button", { name: "Gerenciar membros", exact: true })
     .click();
   await page
     .getByRole("button", { name: "Excluir membro Ana Ribeiro", exact: true })
@@ -848,6 +854,9 @@ test("fluxo completo de novo membro, equipe, projeto e responsável da tarefa", 
   await visit(page);
   await page
     .getByRole("button", { name: "Configurações", exact: true })
+    .click();
+  await page
+    .getByRole("button", { name: "Gerenciar membros", exact: true })
     .click();
   await page.getByRole("button", { name: "Novo membro", exact: true }).click();
   await page
