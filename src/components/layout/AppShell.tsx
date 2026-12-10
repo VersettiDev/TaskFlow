@@ -1,20 +1,30 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
+import { DeleteConfirmModal } from "@/components/board/DeleteConfirmModal";
 import { KanbanBoard } from "@/components/board/KanbanBoard";
 import { ProjectHeader } from "@/components/board/ProjectHeader";
+import { TaskFormModal } from "@/components/board/TaskFormModal";
 import { ViewTabs } from "@/components/board/ViewTabs";
 import { Sidebar } from "@/components/layout/Sidebar";
 import { Topbar } from "@/components/layout/Topbar";
+import { ToastContainer } from "@/components/ui/ToastContainer";
 import { SecondaryViewNotice } from "@/components/views/SecondaryViewNotice";
 import {
   INITIAL_PROJECTS,
-  INITIAL_TASKS,
   INITIAL_TEAMS,
   INITIAL_TOPBAR_TABS,
   KANBAN_COLUMNS,
 } from "@/data/mock-data";
-import type { BoardViewTabId, SidebarNavId, TopbarTab } from "@/types/taskflow";
+import { useTaskStore } from "@/store/useTaskStore";
+import type {
+  BoardViewTabId,
+  SidebarNavId,
+  TaskFormPayload,
+  TaskItem,
+  TaskStatus,
+  TopbarTab,
+} from "@/types/taskflow";
 
 const VIEW_TAB_LABELS: Record<BoardViewTabId, string> = {
   overview: "Visão geral",
@@ -36,6 +46,14 @@ const NAV_LABELS: Record<SidebarNavId, string> = {
 };
 
 export function AppShell() {
+  const tasks = useTaskStore((state) => state.tasks);
+  const createTask = useTaskStore((state) => state.createTask);
+  const updateTask = useTaskStore((state) => state.updateTask);
+  const deleteTask = useTaskStore((state) => state.deleteTask);
+  const duplicateTask = useTaskStore((state) => state.duplicateTask);
+  const updateTaskStatus = useTaskStore((state) => state.updateTaskStatus);
+  const updateTaskPriority = useTaskStore((state) => state.updateTaskPriority);
+
   const [topbarTabs, setTopbarTabs] =
     useState<TopbarTab[]>(INITIAL_TOPBAR_TABS);
   const [activeTopbarTabId, setActiveTopbarTabId] = useState<string>("design");
@@ -46,6 +64,21 @@ export function AppShell() {
   const [activeViewTab, setActiveViewTab] = useState<BoardViewTabId>("board");
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState<boolean>(false);
 
+  // Estados de modais para CRUD de tarefas
+  const [isTaskModalOpen, setIsTaskModalOpen] = useState<boolean>(false);
+  const [taskToEdit, setTaskToEdit] = useState<TaskItem | null>(null);
+  const [defaultCreateStatus, setDefaultCreateStatus] =
+    useState<TaskStatus>("todo");
+  const [taskPendingDelete, setTaskPendingDelete] = useState<TaskItem | null>(
+    null,
+  );
+
+  // Reidrata o estado persistido no LocalStorage somente após montagem no cliente,
+  // evitando divergências de hidratação SSR no Next.js.
+  useEffect(() => {
+    void useTaskStore.persist.rehydrate();
+  }, []);
+
   const activeProject = useMemo(
     () =>
       INITIAL_PROJECTS.find((project) => project.id === activeProjectId) ??
@@ -55,15 +88,16 @@ export function AppShell() {
 
   const filteredTasks = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
-    if (!query) return INITIAL_TASKS;
+    if (!query) return tasks;
 
-    return INITIAL_TASKS.filter(
+    return tasks.filter(
       (task) =>
         task.title.toLowerCase().includes(query) ||
         task.code.toLowerCase().includes(query) ||
-        task.organization.toLowerCase().includes(query),
+        task.organization.toLowerCase().includes(query) ||
+        (task.description?.toLowerCase().includes(query) ?? false),
     );
-  }, [searchQuery]);
+  }, [tasks, searchQuery]);
 
   const handleCloseTopbarTab = (tabId: string) => {
     setTopbarTabs((prev) => {
@@ -80,6 +114,33 @@ export function AppShell() {
     if (navId === "tasks") {
       setActiveViewTab("board");
     }
+  };
+
+  const handleOpenCreateModal = (status: TaskStatus = "todo") => {
+    setTaskToEdit(null);
+    setDefaultCreateStatus(status);
+    setIsTaskModalOpen(true);
+  };
+
+  const handleOpenEditModal = (task: TaskItem) => {
+    setTaskToEdit(task);
+    setDefaultCreateStatus(task.status);
+    setIsTaskModalOpen(true);
+  };
+
+  const handleSubmitTaskModal = (payload: TaskFormPayload) => {
+    if (taskToEdit) {
+      updateTask(taskToEdit.id, payload);
+    } else {
+      createTask(payload);
+    }
+    setIsTaskModalOpen(false);
+    setTaskToEdit(null);
+  };
+
+  const handleConfirmDelete = (taskId: string) => {
+    deleteTask(taskId);
+    setTaskPendingDelete(null);
   };
 
   return (
@@ -112,7 +173,10 @@ export function AppShell() {
         <main className="flex min-w-0 flex-1 flex-col overflow-hidden bg-[#131418]">
           {activeNav === "tasks" ? (
             <>
-              <ProjectHeader projectName={activeProject.name} />
+              <ProjectHeader
+                projectName={activeProject.name}
+                onAddTaskClick={() => handleOpenCreateModal("todo")}
+              />
               <ViewTabs
                 activeTab={activeViewTab}
                 totalTasksCount={filteredTasks.length}
@@ -123,6 +187,12 @@ export function AppShell() {
                 <KanbanBoard
                   columns={KANBAN_COLUMNS}
                   tasks={filteredTasks}
+                  onAddTaskInColumn={handleOpenCreateModal}
+                  onEditTask={handleOpenEditModal}
+                  onDuplicateTask={duplicateTask}
+                  onRequestDeleteTask={setTaskPendingDelete}
+                  onChangeStatus={updateTaskStatus}
+                  onChangePriority={updateTaskPriority}
                 />
               ) : (
                 <SecondaryViewNotice
@@ -135,7 +205,7 @@ export function AppShell() {
           ) : (
             <SecondaryViewNotice
               title={`Seção "${NAV_LABELS[activeNav]}"`}
-              description="Nesta primeira etapa de fundação, a experiência principal está concentrada no quadro Kanban de Tarefas. As demais áreas serão expandidas nos próximos ciclos."
+              description="Nesta etapa, a experiência principal está concentrada no gerenciamento completo de tarefas no quadro Kanban. As demais áreas serão expandidas nos próximos ciclos."
               onReturnToBoard={() => {
                 setActiveNav("tasks");
                 setActiveViewTab("board");
@@ -144,6 +214,25 @@ export function AppShell() {
           )}
         </main>
       </div>
+
+      <TaskFormModal
+        isOpen={isTaskModalOpen}
+        taskToEdit={taskToEdit}
+        defaultStatus={defaultCreateStatus}
+        onClose={() => {
+          setIsTaskModalOpen(false);
+          setTaskToEdit(null);
+        }}
+        onSubmit={handleSubmitTaskModal}
+      />
+
+      <DeleteConfirmModal
+        task={taskPendingDelete}
+        onCancel={() => setTaskPendingDelete(null)}
+        onConfirm={handleConfirmDelete}
+      />
+
+      <ToastContainer />
     </div>
   );
 }
