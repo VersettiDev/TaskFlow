@@ -10,17 +10,43 @@ export interface Assignee {
   accentDot?: string;
 }
 
+export interface SubtaskItem {
+  id: string;
+  title: string;
+  completed: boolean;
+}
+
 export interface TaskItem {
   id: string;
   code: string;
   title: string;
+  description?: string;
   status: TaskStatus;
   assignees: Assignee[];
   extraAssigneesCount?: number;
   organization: string;
   dueDate: string;
+  dueDateISO?: string;
   priority: TaskPriority;
   subtasksCount: number;
+  subtasks?: SubtaskItem[];
+}
+
+export interface TaskFormPayload {
+  title: string;
+  description: string;
+  status: TaskStatus;
+  priority: TaskPriority;
+  organization: string;
+  dueDateISO: string;
+  assignees: Assignee[];
+  subtasks: SubtaskItem[];
+}
+
+export interface ToastMessage {
+  id: string;
+  message: string;
+  variant: "success" | "info" | "danger";
 }
 
 export interface KanbanColumnConfig {
