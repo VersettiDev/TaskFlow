@@ -29,6 +29,9 @@ interface TopbarProps {
   onCloseTab: (tabId: string) => void;
   onToggleMobileSidebar: () => void;
   onNewTab: () => void;
+  onOpenNotifications: () => void;
+  unreadCount: number;
+  onShareProject: () => void;
 }
 
 export function Topbar({
@@ -43,6 +46,9 @@ export function Topbar({
   onCloseTab,
   onToggleMobileSidebar,
   onNewTab,
+  onOpenNotifications,
+  unreadCount,
+  onShareProject,
 }: TopbarProps) {
   const [searchFocused, setSearchFocused] = useState(false);
   const searchBoxRef = useRef<HTMLDivElement>(null);
@@ -55,6 +61,7 @@ export function Topbar({
   }, [tasks, searchQuery]);
 
   const showQuickDropdown = searchFocused && searchQuery.trim().length > 0;
+  const unreadLabel = `${unreadCount} ${unreadCount === 1 ? "aviso não lido" : "avisos não lidos"}`;
 
   useEffect(() => {
     if (!showQuickDropdown) return;
@@ -77,7 +84,7 @@ export function Topbar({
         <button
           type="button"
           onClick={onToggleMobileSidebar}
-          className="flex h-8 w-8 items-center justify-center rounded-md text-[#9ca0ad] hover:bg-[#1d1e24] hover:text-white md:hidden"
+          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-[#9ca0ad] hover:bg-[#1d1e24] hover:text-white md:hidden"
           aria-label="Abrir menu lateral"
         >
           <Menu className="h-4 w-4" />
@@ -85,13 +92,13 @@ export function Topbar({
 
         <div
           ref={searchBoxRef}
-          className="relative flex items-center gap-3 md:w-[204px] md:pr-2"
+          className="relative flex min-w-0 flex-1 items-center gap-2 md:w-[204px] md:flex-none md:gap-3 md:pr-2"
         >
           <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md">
             <TaskFlowLogo className="h-[22px] w-[22px]" />
           </div>
 
-          <label className="relative flex h-[30px] flex-1 items-center rounded-[7px] border border-[#26272e] bg-[#1a1b20] px-2.5 transition-colors focus-within:border-[#3c3f4d]">
+          <label className="relative flex h-[30px] min-w-0 flex-1 items-center rounded-[7px] border border-[#26272e] bg-[#1a1b20] px-2.5 transition-colors focus-within:border-[#3c3f4d]">
             <Search className="mr-2 h-3.5 w-3.5 shrink-0 text-[#6e717e]" />
             <input
               type="text"
@@ -112,7 +119,7 @@ export function Topbar({
               }}
               placeholder="Buscar"
               aria-label="Buscar tarefas"
-              className="w-full bg-transparent text-[12px] text-[#eceef4] placeholder:text-[#6e717e] focus:outline-none"
+              className="min-w-0 w-full bg-transparent text-[12px] text-[#eceef4] placeholder:text-[#6e717e] focus:outline-none"
             />
             {searchQuery && (
               <button
@@ -128,7 +135,7 @@ export function Topbar({
 
           {/* Resultados instantâneos na busca da topbar */}
           {showQuickDropdown && (
-            <div className="absolute top-[36px] left-10 z-50 w-[310px] rounded-[10px] border border-[#2c2e38] bg-[#181920] p-1.5 shadow-2xl sm:w-[370px]">
+            <div className="fixed top-[44px] right-3 left-3 z-50 rounded-[10px] border border-[#2c2e38] bg-[#181920] p-1.5 shadow-2xl sm:absolute sm:top-[36px] sm:right-auto sm:left-10 sm:w-[370px]">
               <div className="flex items-center justify-between px-2 py-1 text-[10.5px] font-medium tracking-wide text-[#6d707d] uppercase">
                 <span>Resultados ({quickResults.length})</span>
                 <button
@@ -205,6 +212,8 @@ export function Topbar({
                   onClick={() => onSelectTab(tab.id)}
                   role="tab"
                   aria-label={tab.label}
+                  data-project-id={tab.id}
+                  title={tab.label}
                   aria-selected={isActive}
                   onKeyDown={(event) => {
                     if (
@@ -226,7 +235,7 @@ export function Topbar({
                       event.currentTarget
                         .closest('[role="tablist"]')
                         ?.querySelector<HTMLElement>(
-                          `[role="tab"][aria-label="${CSS.escape(next.label)}"]`,
+                          `[role="tab"][data-project-id="${CSS.escape(next.id)}"]`,
                         )
                         ?.focus();
                     }
@@ -251,6 +260,7 @@ export function Topbar({
                     onCloseTab(tab.id);
                   }}
                   aria-label={`Fechar aba ${tab.label}`}
+                  title={`Fechar aba ${tab.label}`}
                   className={`flex h-[30px] w-6 items-center justify-center rounded-r-[7px] border border-l-0 text-[#6e717e] transition-colors hover:text-[#eceef4] ${isActive ? "border-[#31333e] bg-[#21232b]" : "border-[#25262e] bg-[#17181c]"}`}
                 >
                   <X className="h-3 w-3" />
@@ -262,6 +272,7 @@ export function Topbar({
           <button
             type="button"
             aria-label="Nova aba"
+            title="Abrir projeto em nova aba"
             onClick={onNewTab}
             className="flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-[7px] border border-[#25262e] bg-[#17181c] text-[#8d909c] transition-colors hover:bg-[#1f2128] hover:text-[#eceef4]"
           >
@@ -271,21 +282,39 @@ export function Topbar({
       </div>
 
       {/* Bloco direito: notificações e compartilhamento */}
-      <div className="flex items-center gap-2">
+      <div className="ml-2 flex shrink-0 items-center gap-2">
         <button
           type="button"
           aria-label="Notificações"
-          className="flex h-[30px] w-[30px] items-center justify-center rounded-[7px] border border-[#26272e] bg-[#191a1f] text-[#b4b7c3] transition-colors hover:bg-[#22242c] hover:text-white"
+          title={unreadCount ? unreadLabel : "Notificações"}
+          onClick={onOpenNotifications}
+          className="relative flex h-[30px] w-[30px] items-center justify-center rounded-[7px] border border-[#26272e] bg-[#191a1f] text-[#b4b7c3] transition-colors hover:bg-[#22242c] hover:text-white"
         >
           <Bell className="h-3.5 w-3.5" />
+          {unreadCount > 0 && (
+            <span
+              aria-label={unreadLabel}
+              className="absolute -top-1.5 -right-1.5 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-[#5566ff] px-0.5 text-[8px] font-semibold text-white"
+            >
+              {unreadCount > 99 ? "99+" : unreadCount}
+            </span>
+          )}
         </button>
 
         <button
           type="button"
-          className="flex h-[30px] items-center gap-1.5 rounded-[7px] border border-[#26272e] bg-[#191a1f] px-2.5 text-[12px] font-medium text-[#d4d6df] transition-colors hover:bg-[#22242c] hover:text-white"
+          onClick={onShareProject}
+          disabled={!activeTabId}
+          title={
+            activeTabId
+              ? "Exportar projeto em JSON"
+              : "Abra um projeto para exportar"
+          }
+          aria-label="Compartilhar"
+          className="flex h-[30px] items-center gap-1.5 rounded-[7px] border border-[#26272e] bg-[#191a1f] px-2.5 text-[12px] font-medium text-[#d4d6df] transition-colors hover:bg-[#22242c] hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
         >
           <UserPlus className="h-3.5 w-3.5 text-[#a4a7b4]" />
-          <span>Compartilhar</span>
+          <span className="hidden sm:inline">Compartilhar</span>
         </button>
       </div>
     </header>

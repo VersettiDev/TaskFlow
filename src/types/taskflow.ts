@@ -125,19 +125,28 @@ export interface PersistedWorkspaceState {
   navigation: WorkspaceNavigation;
 }
 
-export type SidebarNavId =
-  | "home"
-  | "calendar"
-  | "tasks"
-  | "integration"
-  | "documents";
+export type SidebarNavId = "home" | "calendar" | "tasks";
 
-export type BoardViewTabId =
-  | "overview"
-  | "list"
-  | "board"
-  | "workload"
-  | "calendar"
-  | "workflow"
-  | "messages"
-  | "files";
+export type BoardViewTabId = "overview" | "list" | "board" | "calendar";
+
+export interface LocalPreferences {
+  defaultView: BoardViewTabId;
+  taskStatus: TaskStatus;
+  taskPriority: TaskPriority;
+  weekStartsOn: 0 | 1;
+  reduceMotion: boolean;
+  notificationsEnabled: boolean;
+  notifyOverdue: boolean;
+  notifyUpcoming: boolean;
+  upcomingDays: 1 | 3 | 7;
+}
+
+export interface LocalNotificationState {
+  readKeys: string[];
+  dismissedKeys: string[];
+}
+
+export interface PersistedAppState extends PersistedWorkspaceState {
+  preferences: LocalPreferences;
+  notifications: LocalNotificationState;
+}

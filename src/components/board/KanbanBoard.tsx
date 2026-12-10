@@ -33,6 +33,7 @@ interface KanbanBoardProps {
   allTasks: TaskItem[];
   searchQuery: string;
   filters: TaskFilters;
+  todayISO: string;
   onCommitBoardTasks: (nextTasks: TaskItem[], feedbackMessage?: string) => void;
   onAddTaskInColumn: (status: TaskStatus) => void;
   onEditTask: (task: TaskItem) => void;
@@ -76,6 +77,7 @@ export function KanbanBoard({
   allTasks,
   searchQuery,
   filters,
+  todayISO,
   onCommitBoardTasks,
   onAddTaskInColumn,
   onEditTask,
@@ -106,9 +108,9 @@ export function KanbanBoard({
       effectiveTasks.filter(
         (task) =>
           matchesTaskSearch(task, searchQuery) &&
-          matchesTaskFilters(task, filters),
+          matchesTaskFilters(task, filters, todayISO),
       ),
-    [effectiveTasks, searchQuery, filters],
+    [effectiveTasks, searchQuery, filters, todayISO],
   );
 
   const activeTask = useMemo(
@@ -190,10 +192,7 @@ export function KanbanBoard({
         `${updatedTask.code} movida para "${targetColumnTitle}"`,
       );
     } else {
-      onCommitBoardTasks(
-        finalTasks,
-        `Ordem de ${updatedTask.code} atualizada`,
-      );
+      onCommitBoardTasks(finalTasks, `Ordem de ${updatedTask.code} atualizada`);
     }
   };
 

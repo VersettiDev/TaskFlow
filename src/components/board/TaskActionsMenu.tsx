@@ -43,6 +43,10 @@ export function TaskActionsMenu({
     top: number;
     left: number;
   }>({ top: 0, left: 0 });
+  const closeForAction = () => {
+    menuButtonRef.current?.focus();
+    onToggleMenu(null);
+  };
 
   useEffect(() => {
     if (!isMenuOpen || !menuButtonRef.current) return;
@@ -83,6 +87,7 @@ export function TaskActionsMenu({
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
+        menuButtonRef.current?.focus();
         onToggleMenu(null);
       }
     };
@@ -141,7 +146,7 @@ export function TaskActionsMenu({
               type="button"
               role="menuitem"
               onClick={() => {
-                onToggleMenu(null);
+                closeForAction();
                 onEdit(task);
               }}
               className="flex w-full items-center gap-2 rounded-[7px] px-2.5 py-1.5 text-[12.5px] text-[#d8dae3] transition-colors hover:bg-[#23252f] hover:text-white"
@@ -154,7 +159,7 @@ export function TaskActionsMenu({
               type="button"
               role="menuitem"
               onClick={() => {
-                onToggleMenu(null);
+                closeForAction();
                 onDuplicate(task.id);
               }}
               className="flex w-full items-center gap-2 rounded-[7px] px-2.5 py-1.5 text-[12.5px] text-[#d8dae3] transition-colors hover:bg-[#23252f] hover:text-white"
@@ -177,7 +182,7 @@ export function TaskActionsMenu({
                     type="button"
                     role="menuitem"
                     onClick={() => {
-                      onToggleMenu(null);
+                      closeForAction();
                       onChangeStatus(task.id, col.id);
                     }}
                     className={`flex w-full items-center justify-between rounded-[7px] px-2.5 py-1.5 text-[12px] transition-colors ${
@@ -213,7 +218,7 @@ export function TaskActionsMenu({
                     type="button"
                     role="menuitem"
                     onClick={() => {
-                      onToggleMenu(null);
+                      closeForAction();
                       onChangePriority(task.id, opt.id);
                     }}
                     className={`flex items-center justify-center gap-1 rounded-[6px] border py-1 text-[11px] font-medium transition-colors ${
@@ -238,7 +243,7 @@ export function TaskActionsMenu({
               type="button"
               role="menuitem"
               onClick={() => {
-                onToggleMenu(null);
+                closeForAction();
                 onRequestDelete(task);
               }}
               className="flex w-full items-center gap-2 rounded-[7px] px-2.5 py-1.5 text-[12.5px] text-[#df6c72] transition-colors hover:bg-[#361e22]/70 hover:text-[#f28b90]"

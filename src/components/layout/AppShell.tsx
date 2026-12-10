@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
+import { MotionConfig } from "motion/react";
 import { BoardFilterBar } from "@/components/board/BoardFilterBar";
 import { DeleteConfirmModal } from "@/components/board/DeleteConfirmModal";
 import { KanbanBoard } from "@/components/board/KanbanBoard";
@@ -14,7 +15,14 @@ import { ToastContainer } from "@/components/ui/ToastContainer";
 import { ProjectOverview } from "@/components/views/ProjectOverview";
 import { TaskListView } from "@/components/views/TaskListView";
 import { TaskCalendarView } from "@/components/views/TaskCalendarView";
-import { SecondaryViewNotice } from "@/components/views/SecondaryViewNotice";
+import { SettingsDialog } from "@/components/workspace/SettingsDialog";
+import { HelpDialog } from "@/components/workspace/HelpDialog";
+import { ShareProjectDialog } from "@/components/workspace/ShareProjectDialog";
+import { NotificationsDialog } from "@/components/workspace/NotificationsDialog";
+import { createExport, downloadJSON } from "@/lib/data-transfer";
+import { RECOVERY_KEY } from "@/lib/local-persistence";
+import { taskNotifications } from "@/lib/task-notifications";
+import { useLocalToday } from "@/lib/use-local-today";
 import {
   EntityDeleteDialog,
   MembersManager,
@@ -34,9 +42,7 @@ import {
 } from "@/lib/workspace-state";
 import { useTaskStore } from "@/store/useTaskStore";
 import type {
-  BoardViewTabId,
   ProjectItem,
-  SidebarNavId,
   TaskFilters,
   TaskFormPayload,
   TaskItem,
@@ -45,23 +51,6 @@ import type {
   TopbarTab,
 } from "@/types/taskflow";
 
-const VIEW_TAB_LABELS: Record<BoardViewTabId, string> = {
-  overview: "Visão geral",
-  list: "Lista",
-  board: "Quadro",
-  workload: "Carga de trabalho",
-  calendar: "Calendário",
-  workflow: "Fluxo",
-  messages: "Mensagens",
-  files: "Arquivos",
-};
-const NAV_LABELS: Record<SidebarNavId, string> = {
-  home: "Início",
-  calendar: "Calendário",
-  tasks: "Tarefas",
-  integration: "Integrações",
-  documents: "Documentos",
-};
 type Editor =
   | { kind: "project"; item: ProjectItem | null }
   | { kind: "team"; item: TeamItem | null };
@@ -71,9 +60,23 @@ type PendingDeletion =
 
 export function AppShell() {
   const store = useTaskStore();
-  const { tasks, projects, teams, members, navigation } = store;
+  const {
+    tasks,
+    projects,
+    teams,
+    members,
+    navigation,
+    preferences: localPreferences,
+    notifications: notificationState,
+  } = store;
+  const todayISO = useLocalToday();
   const { activeProjectId, activeNav, activeViewTab } = navigation;
-  const currentView = activeNav === "calendar" ? "calendar" : activeViewTab;
+  const currentView =
+    activeNav === "home"
+      ? "overview"
+      : activeNav === "calendar"
+        ? "calendar"
+        : activeViewTab;
   const activeProject = projects.find(
     (project) => project.id === activeProjectId,
   );
@@ -90,10 +93,29 @@ export function AppShell() {
       projectTasks.filter(
         (task) =>
           matchesTaskSearch(task, searchQuery) &&
-          matchesTaskFilters(task, filters),
+          matchesTaskFilters(task, filters, todayISO),
       ),
-    [projectTasks, searchQuery, filters],
+    [projectTasks, searchQuery, filters, todayISO],
   );
+  const notifications = useMemo(() => {
+    const dismissed = new Set(notificationState.dismissedKeys);
+    return taskNotifications(
+      tasks,
+      projects,
+      localPreferences,
+      todayISO,
+    ).filter((item) => !dismissed.has(item.key));
+  }, [
+    tasks,
+    projects,
+    localPreferences,
+    notificationState.dismissedKeys,
+    todayISO,
+  ]);
+  const readKeys = new Set(notificationState.readKeys);
+  const unreadCount = store.hasHydrated
+    ? notifications.filter((item) => !readKeys.has(item.key)).length
+    : 0;
   const taskCounts = useMemo(
     () =>
       tasks.reduce<Record<string, number>>((counts, task) => {
@@ -141,8 +163,19 @@ export function AppShell() {
     useState<PendingDeletion | null>(null);
   const [membersOpen, setMembersOpen] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(false);
+  const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
   const workspaceModalOpen = Boolean(
-    editor || pendingDeletion || membersOpen || pickerOpen,
+    editor ||
+    pendingDeletion ||
+    membersOpen ||
+    pickerOpen ||
+    settingsOpen ||
+    helpOpen ||
+    notificationsOpen ||
+    shareOpen,
   );
   useEffect(() => {
     void useTaskStore.persist.rehydrate();
@@ -178,7 +211,7 @@ export function AppShell() {
     else setPickerOpen(true);
   };
   const handleOpenCreateModal = (
-    status: TaskStatus = "todo",
+    status: TaskStatus = localPreferences.taskStatus,
     dueDateISO?: string,
   ) => {
     if (!activeProject) return;
@@ -205,67 +238,107 @@ export function AppShell() {
       store.updateNavigation({ activeNav: "tasks" });
     handleOpenEditModal(task);
   };
+  const exportData = (projectId?: string): boolean => {
+    try {
+      const state = useTaskStore.getState();
+      const filename = projectId
+        ? `taskflow-projeto-${projectId.replace(/[^a-zA-Z0-9_-]/g, "-")}-${todayISO}.json`
+        : `taskflow-backup-${todayISO}.json`;
+      downloadJSON(createExport(state, projectId), filename);
+      store.pushToast(
+        projectId
+          ? "Projeto exportado em JSON"
+          : "Backup completo exportado em JSON",
+      );
+      return true;
+    } catch {
+      store.pushToast("Não foi possível exportar os dados.", "danger");
+      return false;
+    }
+  };
+  const exportRecovery = () => {
+    try {
+      const raw = localStorage.getItem(RECOVERY_KEY);
+      if (!raw) throw new Error("Sem cópia");
+      downloadJSON(JSON.parse(raw), `taskflow-recuperacao-${todayISO}.json`);
+      store.pushToast("Cópia anterior exportada");
+    } catch {
+      store.pushToast("Não foi possível exportar a cópia anterior.", "danger");
+    }
+  };
   return (
-    <div className="flex h-screen w-screen flex-col overflow-hidden bg-[#121316] text-[#eceef4]">
-      <Topbar
-        tabs={topbarTabs}
-        activeTabId={activeProjectId}
-        searchQuery={searchQuery}
-        tasks={projectTasks}
-        onSearchChange={setSearchQuery}
-        onSelectSearchTask={selectSearchTask}
-        onOpenGlobalSearch={openSearch}
-        onSelectTab={store.openProject}
-        onCloseTab={store.closeProject}
-        onNewTab={() => setPickerOpen(true)}
-        onToggleMobileSidebar={() =>
-          setMobileSidebarOpen((previous) => !previous)
-        }
-      />
-      <div className="flex min-h-0 flex-1">
-        <Sidebar
-          activeNav={activeNav}
-          activeProjectId={activeProjectId}
-          teams={teams}
-          projects={projects}
-          mobileOpen={mobileSidebarOpen}
+    <MotionConfig
+      reducedMotion={localPreferences.reduceMotion ? "always" : "user"}
+    >
+      <div
+        data-reduced-motion={localPreferences.reduceMotion}
+        className="flex h-screen w-screen flex-col overflow-hidden bg-[#121316] text-[#eceef4]"
+      >
+        <Topbar
+          onOpenNotifications={() => setNotificationsOpen(true)}
+          unreadCount={unreadCount}
+          onShareProject={() => setShareOpen(true)}
+          tabs={topbarTabs}
+          activeTabId={activeProjectId}
+          searchQuery={searchQuery}
+          tasks={projectTasks}
+          onSearchChange={setSearchQuery}
+          onSelectSearchTask={selectSearchTask}
           onOpenGlobalSearch={openSearch}
-          onSelectNav={(id) =>
-            store.updateNavigation({
-              activeNav: id,
-              ...(id === "tasks"
-                ? { activeViewTab: "board" as const }
-                : id === "calendar"
-                  ? { activeViewTab: "calendar" as const }
-                  : {}),
-            })
+          onSelectTab={store.openProject}
+          onCloseTab={store.closeProject}
+          onNewTab={() => setPickerOpen(true)}
+          onToggleMobileSidebar={() =>
+            setMobileSidebarOpen((previous) => !previous)
           }
-          onSelectProject={store.openProject}
-          onCloseMobile={() => setMobileSidebarOpen(false)}
-          teamsExpanded={navigation.teamsExpanded}
-          projectsExpanded={navigation.projectsExpanded}
-          onToggleTeams={() =>
-            store.updateNavigation({ teamsExpanded: !navigation.teamsExpanded })
-          }
-          onToggleProjects={() =>
-            store.updateNavigation({
-              projectsExpanded: !navigation.projectsExpanded,
-            })
-          }
-          taskCounts={taskCounts}
-          onCreateProject={() => setEditor({ kind: "project", item: null })}
-          onEditProject={(item) => setEditor({ kind: "project", item })}
-          onDeleteProject={(item) =>
-            setPendingDeletion({ kind: "project", item })
-          }
-          onCreateTeam={() => setEditor({ kind: "team", item: null })}
-          onEditTeam={(item) => setEditor({ kind: "team", item })}
-          onDeleteTeam={(item) => setPendingDeletion({ kind: "team", item })}
-          onManageMembers={() => setMembersOpen(true)}
         />
-        <main className="flex min-w-0 flex-1 flex-col overflow-hidden bg-[#131418]">
-          {activeNav === "tasks" || activeNav === "calendar" ? (
-            activeProject ? (
+        <div className="flex min-h-0 flex-1">
+          <Sidebar
+            activeNav={activeNav}
+            activeProjectId={activeProjectId}
+            teams={teams}
+            projects={projects}
+            mobileOpen={mobileSidebarOpen}
+            onOpenGlobalSearch={openSearch}
+            onSelectNav={(id) =>
+              store.updateNavigation({
+                activeNav: id,
+                activeViewTab:
+                  id === "home"
+                    ? "overview"
+                    : id === "calendar"
+                      ? "calendar"
+                      : localPreferences.defaultView,
+              })
+            }
+            onSelectProject={store.openProject}
+            onCloseMobile={() => setMobileSidebarOpen(false)}
+            teamsExpanded={navigation.teamsExpanded}
+            projectsExpanded={navigation.projectsExpanded}
+            onToggleTeams={() =>
+              store.updateNavigation({
+                teamsExpanded: !navigation.teamsExpanded,
+              })
+            }
+            onToggleProjects={() =>
+              store.updateNavigation({
+                projectsExpanded: !navigation.projectsExpanded,
+              })
+            }
+            taskCounts={taskCounts}
+            onCreateProject={() => setEditor({ kind: "project", item: null })}
+            onEditProject={(item) => setEditor({ kind: "project", item })}
+            onDeleteProject={(item) =>
+              setPendingDeletion({ kind: "project", item })
+            }
+            onCreateTeam={() => setEditor({ kind: "team", item: null })}
+            onEditTeam={(item) => setEditor({ kind: "team", item })}
+            onDeleteTeam={(item) => setPendingDeletion({ kind: "team", item })}
+            onOpenSettings={() => setSettingsOpen(true)}
+            onOpenHelp={() => setHelpOpen(true)}
+          />
+          <main className="flex min-w-0 flex-1 flex-col overflow-hidden bg-[#131418]">
+            {activeProject ? (
               <>
                 <ProjectHeader
                   projectName={activeProject.name}
@@ -287,7 +360,7 @@ export function AppShell() {
                     setPendingDeletion({ kind: "project", item: activeProject })
                   }
                   onManageMembers={() => setMembersOpen(true)}
-                  onAddTaskClick={() => handleOpenCreateModal("todo")}
+                  onAddTaskClick={() => handleOpenCreateModal()}
                 />
                 <ViewTabs
                   activeTab={currentView}
@@ -324,6 +397,7 @@ export function AppShell() {
                     allTasks={projectTasks}
                     searchQuery={searchQuery}
                     filters={filters}
+                    todayISO={todayISO}
                     onCommitBoardTasks={store.commitBoardTasks}
                     onAddTaskInColumn={handleOpenCreateModal}
                     onEditTask={handleOpenEditModal}
@@ -358,20 +432,13 @@ export function AppShell() {
                     onChangeStatus={store.updateTaskStatus}
                     onChangePriority={store.updateTaskPriority}
                   />
-                ) : currentView === "calendar" ? (
+                ) : (
                   <TaskCalendarView
                     key={`calendar-${activeProject.id}`}
                     tasks={filteredTasks}
-                    onCreate={(due) => handleOpenCreateModal("todo", due)}
+                    weekStartsOn={localPreferences.weekStartsOn}
+                    onCreate={(due) => handleOpenCreateModal(undefined, due)}
                     onEdit={handleOpenEditModal}
-                  />
-                ) : (
-                  <SecondaryViewNotice
-                    title={`Visualização "${VIEW_TAB_LABELS[currentView]}"`}
-                    description="Esta visualização faz parte da estrutura de navegação do TaskFlow e será implementada incrementalmente nas próximas etapas."
-                    onReturnToBoard={() =>
-                      store.updateNavigation({ activeViewTab: "board" })
-                    }
                   />
                 )}
               </>
@@ -392,130 +459,167 @@ export function AppShell() {
                   Abrir projeto
                 </button>
               </div>
-            )
-          ) : (
-            <SecondaryViewNotice
-              title={`Seção "${NAV_LABELS[activeNav]}"`}
-              description="Esta seção será implementada nas próximas etapas do TaskFlow."
-              onReturnToBoard={() =>
-                store.updateNavigation({
-                  activeNav: "tasks",
-                  activeViewTab: "board",
-                })
-              }
-            />
-          )}
-        </main>
+            )}
+          </main>
+        </div>
+        <TaskFormModal
+          isOpen={isTaskModalOpen}
+          taskToEdit={taskToEdit}
+          defaultStatus={defaultCreateStatus}
+          defaultDueDateISO={defaultCreateDueDateISO}
+          defaultPriority={localPreferences.taskPriority}
+          projects={projects}
+          teams={teams}
+          members={members}
+          activeProjectId={activeProjectId ?? ""}
+          onClose={() => {
+            setIsTaskModalOpen(false);
+            setTaskToEdit(null);
+          }}
+          onSubmit={handleSubmitTaskModal}
+        />
+        <DeleteConfirmModal
+          task={taskPendingDelete}
+          onCancel={() => setTaskPendingDelete(null)}
+          onConfirm={(id) => {
+            store.deleteTask(id);
+            setTaskPendingDelete(null);
+          }}
+        />
+        <GlobalSearchModal
+          key={activeProjectId ?? "no-project"}
+          isOpen={isGlobalSearchOpen}
+          tasks={projectTasks}
+          initialQuery={searchQuery}
+          onClose={() => setIsGlobalSearchOpen(false)}
+          onSelectTask={selectSearchTask}
+          onCreateTask={() => handleOpenCreateModal()}
+        />
+        {editor?.kind === "project" && (
+          <ProjectEditor
+            key={editor.item?.id ?? "new-project"}
+            project={editor.item}
+            projects={projects}
+            teams={teams}
+            members={members}
+            onClose={() => setEditor(null)}
+            onSubmit={(payload) => {
+              if (editor.item) store.updateProject(editor.item.id, payload);
+              else store.createProject(payload);
+              setEditor(null);
+            }}
+          />
+        )}
+        {editor?.kind === "team" && (
+          <TeamEditor
+            key={editor.item?.id ?? "new-team"}
+            team={editor.item}
+            teams={teams}
+            members={members}
+            onClose={() => setEditor(null)}
+            onSubmit={(payload) => {
+              if (editor.item) store.updateTeam(editor.item.id, payload);
+              else store.createTeam(payload);
+              setEditor(null);
+            }}
+          />
+        )}
+        {pendingDeletion && (
+          <EntityDeleteDialog
+            key={pendingDeletion.item.id}
+            entity={pendingDeletion.item}
+            kind={pendingDeletion.kind}
+            projects={projects}
+            tasks={tasks}
+            onClose={() => setPendingDeletion(null)}
+            onConfirm={(destinationId) => {
+              if (pendingDeletion.kind === "team") {
+                store.deleteTeam(pendingDeletion.item.id);
+                setPendingDeletion(null);
+              } else if (
+                store.deleteProject(pendingDeletion.item.id, destinationId)
+              )
+                setPendingDeletion(null);
+            }}
+          />
+        )}
+        {membersOpen && (
+          <MembersManager
+            members={members}
+            teams={teams}
+            projects={projects}
+            tasks={tasks}
+            onCreate={store.createMember}
+            onUpdate={store.updateMember}
+            onDelete={store.deleteMember}
+            onClose={() => setMembersOpen(false)}
+          />
+        )}
+        {pickerOpen && (
+          <ProjectPicker
+            projects={projects}
+            teams={teams}
+            tasks={tasks}
+            onClose={() => setPickerOpen(false)}
+            onSelect={(id) => {
+              store.openProject(id);
+              setPickerOpen(false);
+            }}
+            onCreate={() => {
+              setPickerOpen(false);
+              setEditor({ kind: "project", item: null });
+            }}
+          />
+        )}
+        {settingsOpen && (
+          <SettingsDialog
+            preferences={localPreferences}
+            onSave={store.updatePreferences}
+            onClose={() => setSettingsOpen(false)}
+            onManageMembers={() => {
+              setSettingsOpen(false);
+              setMembersOpen(true);
+            }}
+            onExport={() => {
+              exportData();
+            }}
+            onExportRecovery={exportRecovery}
+            onImport={store.importData}
+            onRestore={store.restoreDemoData}
+          />
+        )}
+        {helpOpen && <HelpDialog onClose={() => setHelpOpen(false)} />}
+        {shareOpen && activeProject && (
+          <ShareProjectDialog
+            project={activeProject}
+            taskCount={projectTasks.length}
+            onExport={() => exportData(activeProject.id)}
+            onClose={() => setShareOpen(false)}
+          />
+        )}
+        {notificationsOpen && (
+          <NotificationsDialog
+            items={notifications}
+            state={notificationState}
+            enabled={localPreferences.notificationsEnabled}
+            onRead={store.markNotificationsRead}
+            onDismiss={store.dismissNotification}
+            onRestore={store.restoreNotifications}
+            onSettings={() => {
+              setNotificationsOpen(false);
+              setSettingsOpen(true);
+            }}
+            onSelect={(task) => {
+              setNotificationsOpen(false);
+              if (task.projectId && task.projectId !== activeProjectId)
+                store.openProject(task.projectId);
+              handleOpenEditModal(task);
+            }}
+            onClose={() => setNotificationsOpen(false)}
+          />
+        )}
+        <ToastContainer />
       </div>
-      <TaskFormModal
-        isOpen={isTaskModalOpen}
-        taskToEdit={taskToEdit}
-        defaultStatus={defaultCreateStatus}
-        defaultDueDateISO={defaultCreateDueDateISO}
-        projects={projects}
-        teams={teams}
-        members={members}
-        activeProjectId={activeProjectId ?? ""}
-        onClose={() => {
-          setIsTaskModalOpen(false);
-          setTaskToEdit(null);
-        }}
-        onSubmit={handleSubmitTaskModal}
-      />
-      <DeleteConfirmModal
-        task={taskPendingDelete}
-        onCancel={() => setTaskPendingDelete(null)}
-        onConfirm={(id) => {
-          store.deleteTask(id);
-          setTaskPendingDelete(null);
-        }}
-      />
-      <GlobalSearchModal
-        key={activeProjectId ?? "no-project"}
-        isOpen={isGlobalSearchOpen}
-        tasks={projectTasks}
-        initialQuery={searchQuery}
-        onClose={() => setIsGlobalSearchOpen(false)}
-        onSelectTask={selectSearchTask}
-        onCreateTask={() => handleOpenCreateModal("todo")}
-      />
-      {editor?.kind === "project" && (
-        <ProjectEditor
-          key={editor.item?.id ?? "new-project"}
-          project={editor.item}
-          projects={projects}
-          teams={teams}
-          members={members}
-          onClose={() => setEditor(null)}
-          onSubmit={(payload) => {
-            if (editor.item) store.updateProject(editor.item.id, payload);
-            else store.createProject(payload);
-            setEditor(null);
-          }}
-        />
-      )}
-      {editor?.kind === "team" && (
-        <TeamEditor
-          key={editor.item?.id ?? "new-team"}
-          team={editor.item}
-          teams={teams}
-          members={members}
-          onClose={() => setEditor(null)}
-          onSubmit={(payload) => {
-            if (editor.item) store.updateTeam(editor.item.id, payload);
-            else store.createTeam(payload);
-            setEditor(null);
-          }}
-        />
-      )}
-      {pendingDeletion && (
-        <EntityDeleteDialog
-          key={pendingDeletion.item.id}
-          entity={pendingDeletion.item}
-          kind={pendingDeletion.kind}
-          projects={projects}
-          tasks={tasks}
-          onClose={() => setPendingDeletion(null)}
-          onConfirm={(destinationId) => {
-            if (pendingDeletion.kind === "team") {
-              store.deleteTeam(pendingDeletion.item.id);
-              setPendingDeletion(null);
-            } else if (
-              store.deleteProject(pendingDeletion.item.id, destinationId)
-            )
-              setPendingDeletion(null);
-          }}
-        />
-      )}
-      {membersOpen && (
-        <MembersManager
-          members={members}
-          teams={teams}
-          projects={projects}
-          tasks={tasks}
-          onCreate={store.createMember}
-          onUpdate={store.updateMember}
-          onDelete={store.deleteMember}
-          onClose={() => setMembersOpen(false)}
-        />
-      )}
-      {pickerOpen && (
-        <ProjectPicker
-          projects={projects}
-          teams={teams}
-          tasks={tasks}
-          onClose={() => setPickerOpen(false)}
-          onSelect={(id) => {
-            store.openProject(id);
-            setPickerOpen(false);
-          }}
-          onCreate={() => {
-            setPickerOpen(false);
-            setEditor({ kind: "project", item: null });
-          }}
-        />
-      )}
-      <ToastContainer />
-    </div>
+    </MotionConfig>
   );
 }

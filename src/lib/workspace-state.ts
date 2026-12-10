@@ -147,23 +147,12 @@ export function normalizeWorkspaceState(
     !navigation.openProjectIds.includes(navigation.activeProjectId)
   )
     navigation.openProjectIds.push(navigation.activeProjectId);
-  if (
-    !["home", "calendar", "tasks", "integration", "documents"].includes(
-      navigation.activeNav,
-    )
-  )
+  if (!["home", "calendar", "tasks"].includes(navigation.activeNav))
     navigation.activeNav = "tasks";
   if (
-    ![
-      "overview",
-      "list",
-      "board",
-      "workload",
-      "calendar",
-      "workflow",
-      "messages",
-      "files",
-    ].includes(navigation.activeViewTab)
+    !["overview", "list", "board", "calendar"].includes(
+      navigation.activeViewTab,
+    )
   )
     navigation.activeViewTab = "board";
   navigation.projectPreferences = Object.fromEntries(

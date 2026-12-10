@@ -3,6 +3,16 @@
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import { formatDisplayDate } from "@/lib/date-utils";
+import { addImportedProject, type ImportPreview } from "@/lib/data-transfer";
+import {
+  appSnapshot,
+  localStateStorage,
+  persistReplacement,
+  persistSnapshot,
+  STORAGE_KEY,
+  STORAGE_VERSION,
+} from "@/lib/local-persistence";
+import { normalizeLocalSettings } from "@/lib/local-preferences";
 import {
   EMPTY_PROJECT_PREFERENCES,
   memberInitials,
@@ -11,7 +21,8 @@ import {
 import type {
   Assignee,
   MemberPayload,
-  PersistedWorkspaceState,
+  PersistedAppState,
+  LocalPreferences,
   ProjectItem,
   ProjectPayload,
   ProjectPreferences,
@@ -25,7 +36,7 @@ import type {
   ToastMessage,
 } from "@/types/taskflow";
 
-interface TaskStoreState extends PersistedWorkspaceState {
+interface TaskStoreState extends PersistedAppState {
   hasHydrated: boolean;
   toasts: ToastMessage[];
   setHasHydrated: (hydrated: boolean) => void;
@@ -54,6 +65,12 @@ interface TaskStoreState extends PersistedWorkspaceState {
   ) => void;
   pushToast: (message: string, variant?: ToastMessage["variant"]) => void;
   dismissToast: (toastId: string) => void;
+  updatePreferences: (preferences: LocalPreferences) => boolean;
+  importData: (preview: ImportPreview) => boolean;
+  restoreDemoData: () => boolean;
+  markNotificationsRead: (keys: string[]) => void;
+  dismissNotification: (key: string) => void;
+  restoreNotifications: () => void;
 }
 
 function generateId(prefix: string): string {
@@ -70,6 +87,7 @@ export const useTaskStore = create<TaskStoreState>()(
   persist(
     (set, get) => ({
       ...normalizeWorkspaceState(undefined),
+      ...normalizeLocalSettings(undefined),
       hasHydrated: false,
       toasts: [],
 
@@ -87,11 +105,104 @@ export const useTaskStore = create<TaskStoreState>()(
           toasts: state.toasts.filter((toast) => toast.id !== toastId),
         })),
 
+      updatePreferences: (preferences) => {
+        const next = normalizeLocalSettings({
+          preferences,
+          notifications: get().notifications,
+        });
+        try {
+          persistSnapshot({ ...appSnapshot(get()), ...next });
+        } catch {
+          get().pushToast(
+            "Não foi possível salvar as preferências. As preferências atuais foram mantidas.",
+            "danger",
+          );
+          return false;
+        }
+        set(next);
+        get().pushToast("Preferências salvas neste navegador");
+        return true;
+      },
+      importData: (preview) => {
+        let data: PersistedAppState;
+        try {
+          data =
+            preview.scope === "project"
+              ? addImportedProject(appSnapshot(get()), preview.data, generateId)
+              : structuredClone(preview.data);
+          persistReplacement(data);
+        } catch {
+          get().pushToast(
+            "Não foi possível salvar a importação. Verifique o espaço e o acesso ao armazenamento. Os dados atuais foram preservados.",
+            "danger",
+          );
+          return false;
+        }
+        set(data);
+        get().pushToast(
+          preview.scope === "project"
+            ? "Projeto importado como cópia; dados existentes preservados"
+            : "Backup completo importado com sucesso",
+        );
+        return true;
+      },
+      restoreDemoData: () => {
+        const data: PersistedAppState = {
+          ...structuredClone(normalizeWorkspaceState(undefined)),
+          preferences: { ...get().preferences },
+          notifications: { readKeys: [], dismissedKeys: [] },
+        };
+        data.navigation.activeViewTab = data.preferences.defaultView;
+        try {
+          persistReplacement(data);
+        } catch {
+          get().pushToast(
+            "Não foi possível salvar a restauração. Verifique o espaço e o acesso ao armazenamento. Os dados atuais foram preservados.",
+            "danger",
+          );
+          return false;
+        }
+        set(data);
+        get().pushToast(
+          "Dados demonstrativos restaurados; preferências pessoais mantidas",
+        );
+        return true;
+      },
+      markNotificationsRead: (keys) =>
+        set((state) => ({
+          notifications: {
+            ...state.notifications,
+            readKeys: [
+              ...new Set([...state.notifications.readKeys, ...keys]),
+            ].slice(-10000),
+          },
+        })),
+      dismissNotification: (key) =>
+        set((state) => ({
+          notifications: {
+            ...state.notifications,
+            dismissedKeys: [
+              ...new Set([...state.notifications.dismissedKeys, key]),
+            ].slice(-10000),
+          },
+        })),
+      restoreNotifications: () =>
+        set((state) => ({
+          notifications: { ...state.notifications, dismissedKeys: [] },
+        })),
+
       createTask: (payload) => {
         const projectId = payload.projectId ?? get().navigation.activeProjectId;
         if (!get().projects.some((project) => project.id === projectId))
           return null;
         const seq = get().nextCodeNumber;
+        if (!Number.isSafeInteger(seq) || seq >= Number.MAX_SAFE_INTEGER) {
+          get().pushToast(
+            "A sequência de códigos atingiu o limite seguro.",
+            "danger",
+          );
+          return null;
+        }
         const code = `TF-${String(seq).padStart(2, "0")}`;
         const newTask: TaskItem = {
           id: generateId("task"),
@@ -167,6 +278,16 @@ export const useTaskStore = create<TaskStoreState>()(
 
       duplicateTask: (taskId) => {
         const { tasks, nextCodeNumber } = get();
+        if (
+          !Number.isSafeInteger(nextCodeNumber) ||
+          nextCodeNumber >= Number.MAX_SAFE_INTEGER
+        ) {
+          get().pushToast(
+            "A sequência de códigos atingiu o limite seguro.",
+            "danger",
+          );
+          return null;
+        }
         const sourceIndex = tasks.findIndex((task) => task.id === taskId);
         if (sourceIndex === -1) return null;
 
@@ -183,7 +304,7 @@ export const useTaskStore = create<TaskStoreState>()(
           code: newCode,
           title: `${source.title} (Cópia)`,
           assignees: [...source.assignees],
-          subtasks: clonedSubtasks,
+          subtasks: source.subtasks ? clonedSubtasks : undefined,
           subtasksCount: source.subtasks
             ? clonedSubtasks.length
             : source.subtasksCount,
@@ -276,7 +397,7 @@ export const useTaskStore = create<TaskStoreState>()(
             ...state.navigation,
             activeProjectId: id,
             activeNav: "tasks",
-            activeViewTab: "board",
+            activeViewTab: state.preferences.defaultView,
             openProjectIds: state.navigation.openProjectIds.includes(id)
               ? state.navigation.openProjectIds
               : [...state.navigation.openProjectIds, id],
@@ -560,9 +681,9 @@ export const useTaskStore = create<TaskStoreState>()(
       },
     }),
     {
-      name: "taskflow-tasks-storage",
-      version: 2,
-      storage: createJSONStorage(() => localStorage),
+      name: STORAGE_KEY,
+      version: STORAGE_VERSION,
+      storage: createJSONStorage(() => localStateStorage),
       skipHydration: true,
       migrate: (saved, version) => {
         if (version < 2 && typeof localStorage !== "undefined") {
@@ -576,20 +697,17 @@ export const useTaskStore = create<TaskStoreState>()(
             // A cópia opcional não deve impedir a leitura dos dados se faltar espaço.
           }
         }
-        return normalizeWorkspaceState(saved);
+        return {
+          ...normalizeWorkspaceState(saved),
+          ...normalizeLocalSettings(saved),
+        };
       },
       merge: (saved, current) => ({
         ...current,
         ...normalizeWorkspaceState(saved),
+        ...normalizeLocalSettings(saved),
       }),
-      partialize: (state): PersistedWorkspaceState => ({
-        tasks: state.tasks,
-        nextCodeNumber: state.nextCodeNumber,
-        projects: state.projects,
-        teams: state.teams,
-        members: state.members,
-        navigation: state.navigation,
-      }),
+      partialize: (state): PersistedAppState => appSnapshot(state),
       onRehydrateStorage: () => (state) => {
         state?.setHasHydrated(true);
       },

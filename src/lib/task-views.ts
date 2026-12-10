@@ -96,9 +96,12 @@ export function sortTasks(
   });
 }
 
-export function calendarDays(monthISO: string): string[] {
+export function calendarDays(
+  monthISO: string,
+  weekStartsOn: 0 | 1 = 0,
+): string[] {
   const start = dateFromISO(`${monthISO}-01`);
-  start.setDate(1 - start.getDay());
+  start.setDate(1 - ((start.getDay() - weekStartsOn + 7) % 7));
   return Array.from({ length: 42 }, (_, index) => {
     const day = new Date(start);
     day.setDate(start.getDate() + index);

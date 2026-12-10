@@ -44,6 +44,7 @@ export function matchesTaskSearch(task: TaskItem, query: string): boolean {
 export function matchesTaskFilters(
   task: TaskItem,
   filters: TaskFilters,
+  todayISO = getTodayISO(),
 ): boolean {
   if (filters.statuses.length > 0 && !filters.statuses.includes(task.status)) {
     return false;
@@ -65,7 +66,6 @@ export function matchesTaskFilters(
 
   if (filters.deadlinePreset !== "all") {
     const dueISO = getTaskDueDateISO(task);
-    const todayISO = getTodayISO();
     if (
       !dueISO &&
       (filters.deadlinePreset !== "custom" || filters.customDateISO)

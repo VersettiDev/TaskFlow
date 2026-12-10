@@ -57,7 +57,8 @@ export function ProjectHeader({
           aria-label="Gerenciar membros do workspace"
           title="Gerenciar membros do workspace"
         >
-          {teamName} · {taskCount} tarefas{ownerName ? ` · ${ownerName}` : ""}
+          {teamName} · {taskCount} {taskCount === 1 ? "tarefa" : "tarefas"}
+          {ownerName ? ` · ${ownerName}` : ""}
         </button>
         {description && (
           <p

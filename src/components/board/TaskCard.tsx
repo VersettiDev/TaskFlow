@@ -47,7 +47,7 @@ function TaskCardContent({ task, headerAction }: TaskCardContentProps) {
         {headerAction}
       </div>
 
-      <h3 className="mt-1 text-[13.5px] font-semibold leading-[1.38] text-[#eceef4]">
+      <h3 className="mt-1 break-words text-[13.5px] font-semibold leading-[1.38] text-[#eceef4]">
         {task.title}
       </h3>
 

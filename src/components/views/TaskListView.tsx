@@ -148,7 +148,7 @@ export function TaskListView({ tasks, ...actions }: TaskListViewProps) {
                       type="button"
                       onClick={() => actions.onEdit(task)}
                       aria-label={`Editar tarefa ${task.code}: ${task.title}`}
-                      className="text-left font-medium leading-5 text-[#eceef4] hover:text-[#8c99ff]"
+                      className="text-left font-medium leading-5 text-[#eceef4] [overflow-wrap:anywhere] hover:text-[#8c99ff]"
                     >
                       {task.title}
                     </button>

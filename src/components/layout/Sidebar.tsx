@@ -1,16 +1,15 @@
 "use client";
 
-import React from "react";
+import React, { useRef } from "react";
+import { useDialogFocus } from "@/lib/use-dialog-focus";
 import { EntityActions } from "@/components/workspace/WorkspaceMenus";
 import {
   Calendar,
   ChevronDown,
   ChevronUp,
-  FileText,
   Folder,
   HelpCircle,
   Home,
-  Link2,
   PanelLeft,
   Plus,
   Settings,
@@ -40,7 +39,8 @@ interface SidebarProps {
   onCreateTeam: () => void;
   onEditTeam: (team: TeamItem) => void;
   onDeleteTeam: (team: TeamItem) => void;
-  onManageMembers: () => void;
+  onOpenSettings: () => void;
+  onOpenHelp: () => void;
 }
 
 const GENERAL_NAV_ITEMS: {
@@ -51,8 +51,6 @@ const GENERAL_NAV_ITEMS: {
   { id: "home", label: "Início", icon: Home },
   { id: "calendar", label: "Calendário", icon: Calendar },
   { id: "tasks", label: "Tarefas", icon: Folder },
-  { id: "integration", label: "Integrações", icon: Link2 },
-  { id: "documents", label: "Documentos", icon: FileText },
 ];
 
 export function Sidebar({
@@ -76,8 +74,11 @@ export function Sidebar({
   onCreateTeam,
   onEditTeam,
   onDeleteTeam,
-  onManageMembers,
+  onOpenSettings,
+  onOpenHelp,
 }: SidebarProps) {
+  const drawerRef = useRef<HTMLDivElement>(null);
+  useDialogFocus(drawerRef, mobileOpen);
   const sidebarContent = (
     <aside className="flex h-full w-[216px] flex-col border-r border-[#22232a] bg-[#121316] px-2.5 py-3 select-none">
       {/* Ações rápidas */}
@@ -93,7 +94,7 @@ export function Sidebar({
           <PanelLeft className="h-3.5 w-3.5 text-[#8a8d9a]" />
           <span>Ações rápidas</span>
         </span>
-        <kbd className="text-[11px] font-medium text-[#6b6e7b]">⌘K</kbd>
+        <kbd className="text-[10px] font-medium text-[#6b6e7b]">Ctrl/⌘ K</kbd>
       </button>
 
       {/* Navegação principal */}
@@ -151,6 +152,7 @@ export function Sidebar({
             <button
               type="button"
               aria-label="Adicionar equipe"
+              title="Adicionar equipe"
               onClick={() => {
                 onCloseMobile();
                 onCreateTeam();
@@ -221,6 +223,7 @@ export function Sidebar({
             <button
               type="button"
               aria-label="Novo projeto"
+              title="Novo projeto"
               onClick={() => {
                 onCloseMobile();
                 onCreateProject();
@@ -279,14 +282,6 @@ export function Sidebar({
               })}
             </div>
           )}
-
-          <button
-            type="button"
-            className="mt-2 flex h-[30px] w-full items-center gap-2 rounded-[7px] px-2 text-[12.5px] text-[#8d909c] transition-colors hover:bg-[#191a1f] hover:text-[#eceef4]"
-          >
-            <Plus className="h-3.5 w-3.5 text-[#7a7d8a]" />
-            <span>Nova Página</span>
-          </button>
         </div>
       </div>
 
@@ -294,6 +289,10 @@ export function Sidebar({
       <div className="mt-auto space-y-0.5 pt-3">
         <button
           type="button"
+          onClick={() => {
+            onCloseMobile();
+            onOpenHelp();
+          }}
           className="flex h-[30px] w-full items-center gap-2.5 rounded-[7px] px-2 text-[12.5px] text-[#989ba8] transition-colors hover:bg-[#191a1f] hover:text-[#eceef4]"
         >
           <HelpCircle className="h-3.5 w-3.5 text-[#7a7d8a]" />
@@ -304,7 +303,7 @@ export function Sidebar({
           className="flex h-[30px] w-full items-center gap-2.5 rounded-[7px] px-2 text-[12.5px] text-[#989ba8] transition-colors hover:bg-[#191a1f] hover:text-[#eceef4]"
           onClick={() => {
             onCloseMobile();
-            onManageMembers();
+            onOpenSettings();
           }}
         >
           <Settings className="h-3.5 w-3.5 text-[#7a7d8a]" />
@@ -321,7 +320,19 @@ export function Sidebar({
 
       {/* Drawer mobile */}
       {mobileOpen && (
-        <div className="fixed inset-0 z-50 flex md:hidden">
+        <div
+          ref={drawerRef}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Menu lateral"
+          onKeyDown={(event) => {
+            if (event.key === "Escape") {
+              event.stopPropagation();
+              onCloseMobile();
+            }
+          }}
+          className="fixed inset-0 z-50 flex md:hidden"
+        >
           <div
             className="fixed inset-0 bg-black/60 backdrop-blur-[1px]"
             onClick={onCloseMobile}

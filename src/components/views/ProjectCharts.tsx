@@ -40,7 +40,7 @@ export function DistributionChart({
             <button
               key={item.id}
               type="button"
-              aria-label={`${item.label}: ${item.count} tarefas (${percentage}%)`}
+              aria-label={`${item.label}: ${item.count} ${item.count === 1 ? "tarefa" : "tarefas"} (${percentage}%)`}
               onMouseEnter={() => setHighlight(item.id)}
               onMouseLeave={() => setHighlight(null)}
               onFocus={() => setHighlight(item.id)}
@@ -176,7 +176,7 @@ export function ProgressChart({
             onFocus={() => setHighlight(item.id)}
             onBlur={() => setHighlight(null)}
             onClick={() => onSelect([...item.statuses])}
-            aria-label={`${item.label}: ${item.count} tarefas`}
+            aria-label={`${item.label}: ${item.count} ${item.count === 1 ? "tarefa" : "tarefas"}`}
             className="rounded-[7px] border border-[#282a33] bg-[#1a1b20] px-2 py-2 text-[11px] text-[#9fa3b4] transition-colors hover:bg-[#23252f] focus-visible:outline-[#5566ff]"
           >
             <span

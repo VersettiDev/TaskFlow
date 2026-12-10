@@ -1,17 +1,7 @@
 "use client";
 
 import React from "react";
-import {
-  Calendar,
-  Columns3,
-  FileText,
-  List,
-  MessageSquare,
-  Paperclip,
-  Plus,
-  Sparkles,
-  Workflow,
-} from "lucide-react";
+import { Calendar, Columns3, FileText, List } from "lucide-react";
 import { motion } from "motion/react";
 import type { BoardViewTabId } from "@/types/taskflow";
 
@@ -30,11 +20,7 @@ const VIEW_TABS: {
   { id: "overview", label: "Visão geral", icon: FileText },
   { id: "list", label: "Lista", icon: List, showCount: true },
   { id: "board", label: "Quadro", icon: Columns3 },
-  { id: "workload", label: "Carga de trabalho", icon: Sparkles },
   { id: "calendar", label: "Calendário", icon: Calendar },
-  { id: "workflow", label: "Fluxo", icon: Workflow },
-  { id: "messages", label: "Mensagens", icon: MessageSquare },
-  { id: "files", label: "Arquivos", icon: Paperclip },
 ];
 
 export function ViewTabs({
@@ -53,6 +39,7 @@ export function ViewTabs({
             key={tab.id}
             type="button"
             onClick={() => onSelectTab(tab.id)}
+            aria-pressed={isActive}
             className={`relative flex h-[36px] shrink-0 items-center gap-1.5 px-2 text-[12px] transition-colors ${
               isActive
                 ? "font-medium text-[#6f7fff]"
@@ -80,14 +67,6 @@ export function ViewTabs({
           </button>
         );
       })}
-
-      <button
-        type="button"
-        aria-label="Adicionar visualização"
-        className="ml-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-[#858895] transition-colors hover:bg-[#1d1e25] hover:text-[#eceef4]"
-      >
-        <Plus className="h-3.5 w-3.5" />
-      </button>
     </div>
   );
 }

@@ -35,15 +35,20 @@ function ToastItem({
       transition={{ duration: 0.18 }}
       role="status"
       aria-live="polite"
-      className="pointer-events-auto flex items-center gap-2.5 rounded-[9px] border border-[#2c2e38] bg-[#1a1b22] px-3.5 py-2.5 text-[12.5px] font-medium text-[#eceef4] shadow-2xl"
+      className="pointer-events-auto flex max-w-full items-center gap-2.5 rounded-[9px] border border-[#2c2e38] bg-[#1a1b22] px-3.5 py-2.5 text-[12.5px] font-medium text-[#eceef4] shadow-2xl"
     >
       {iconMap[toast.variant]}
-      <span className="max-w-[280px] leading-snug">{toast.message}</span>
+      <span
+        title={toast.message}
+        className="min-w-0 max-w-[280px] line-clamp-3 break-words leading-snug"
+      >
+        {toast.message}
+      </span>
       <button
         type="button"
         onClick={() => onDismiss(toast.id)}
         aria-label="Fechar notificação"
-        className="ml-1 rounded p-0.5 text-[#757885] transition-colors hover:bg-[#262832] hover:text-[#eceef4]"
+        className="ml-1 shrink-0 rounded p-0.5 text-[#757885] transition-colors hover:bg-[#262832] hover:text-[#eceef4]"
       >
         <X className="h-3.5 w-3.5" />
       </button>
@@ -56,7 +61,7 @@ export function ToastContainer() {
   const dismissToast = useTaskStore((state) => state.dismissToast);
 
   return (
-    <div className="pointer-events-none fixed right-4 bottom-4 z-50 flex flex-col items-end gap-2">
+    <div className="pointer-events-none fixed right-4 bottom-4 z-50 flex max-w-[calc(100vw-32px)] flex-col items-end gap-2">
       <AnimatePresence mode="popLayout">
         {toasts.map((toast) => (
           <ToastItem key={toast.id} toast={toast} onDismiss={dismissToast} />

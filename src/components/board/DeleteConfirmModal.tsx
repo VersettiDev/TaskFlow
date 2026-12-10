@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useEffect } from "react";
+import React, { useEffect, useRef } from "react";
+import { useDialogFocus } from "@/lib/use-dialog-focus";
 import { AlertTriangle, X } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import type { TaskItem } from "@/types/taskflow";
@@ -16,6 +17,8 @@ export function DeleteConfirmModal({
   onCancel,
   onConfirm,
 }: DeleteConfirmModalProps) {
+  const contentRef = useRef<HTMLDivElement>(null);
+  useDialogFocus(contentRef, Boolean(task));
   useEffect(() => {
     if (!task) return;
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -46,6 +49,7 @@ export function DeleteConfirmModal({
           />
 
           <motion.div
+            ref={contentRef}
             initial={{ opacity: 0, scale: 0.96, y: 6 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.96, y: 6 }}

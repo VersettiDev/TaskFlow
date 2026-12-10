@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
+import { useDialogFocus } from "@/lib/use-dialog-focus";
 import { Check, Plus, Trash2, X } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { KANBAN_COLUMNS } from "@/data/mock-data";
@@ -26,6 +27,7 @@ interface TaskFormModalProps {
   isOpen: boolean;
   taskToEdit: TaskItem | null;
   defaultStatus: TaskStatus;
+  defaultPriority?: TaskPriority;
   defaultDueDateISO?: string;
   onClose: () => void;
   onSubmit: (payload: TaskFormPayload) => void;
@@ -79,6 +81,7 @@ function buildInitialSubtasks(taskToEdit: TaskItem | null): SubtaskItem[] {
 function TaskFormDialogContent({
   taskToEdit,
   defaultStatus,
+  defaultPriority = "media",
   defaultDueDateISO,
   onClose,
   onSubmit,
@@ -87,6 +90,8 @@ function TaskFormDialogContent({
   members,
   activeProjectId,
 }: Omit<TaskFormModalProps, "isOpen">) {
+  const contentRef = useRef<HTMLDivElement>(null);
+  useDialogFocus(contentRef);
   const [projectId, setProjectId] = useState(
     taskToEdit?.projectId ?? activeProjectId,
   );
@@ -103,7 +108,7 @@ function TaskFormDialogContent({
     () => taskToEdit?.status ?? defaultStatus,
   );
   const [priority, setPriority] = useState<TaskPriority>(
-    () => taskToEdit?.priority ?? "media",
+    () => taskToEdit?.priority ?? defaultPriority,
   );
   const [organization, setOrganization] = useState(
     () => taskToEdit?.organization ?? "Nova Soluções S.A.",
@@ -208,6 +213,7 @@ function TaskFormDialogContent({
 
   return (
     <motion.div
+      ref={contentRef}
       initial={{ opacity: 0, scale: 0.97, y: 8 }}
       animate={{ opacity: 1, scale: 1, y: 0 }}
       exit={{ opacity: 0, scale: 0.97, y: 8 }}
@@ -330,6 +336,7 @@ function TaskFormDialogContent({
                     <button
                       key={col.id}
                       type="button"
+                      aria-pressed={isSelected}
                       onClick={() => setStatus(col.id)}
                       className={`flex h-[32px] items-center gap-2 rounded-[7px] border px-2.5 text-[12px] transition-colors ${
                         isSelected
@@ -359,6 +366,7 @@ function TaskFormDialogContent({
                     <button
                       key={opt.id}
                       type="button"
+                      aria-pressed={isSelected}
                       onClick={() => setPriority(opt.id)}
                       className={`flex h-[32px] items-center justify-center rounded-[7px] border text-[12px] font-medium transition-colors ${
                         isSelected
@@ -607,6 +615,7 @@ export function TaskFormModal({
   isOpen,
   taskToEdit,
   defaultStatus,
+  defaultPriority,
   defaultDueDateISO,
   onClose,
   onSubmit,
@@ -637,6 +646,7 @@ export function TaskFormModal({
             key={`${taskToEdit?.id ?? "new"}-${defaultStatus}-${defaultDueDateISO ?? ""}`}
             taskToEdit={taskToEdit}
             defaultStatus={defaultStatus}
+            defaultPriority={defaultPriority}
             defaultDueDateISO={defaultDueDateISO}
             onClose={onClose}
             onSubmit={onSubmit}

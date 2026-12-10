@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useEffect, useId, useRef } from "react";
+import React, { useId, useRef } from "react";
+import { useDialogFocus } from "@/lib/use-dialog-focus";
 import { motion } from "motion/react";
 import { X } from "lucide-react";
 
@@ -24,18 +25,7 @@ export function WorkspaceDialog({
 }) {
   const titleId = useId();
   const contentRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const previousFocus = document.activeElement;
-    const initialFocus =
-      contentRef.current?.querySelector<HTMLElement>(
-        "input, select, textarea",
-      ) ?? contentRef.current?.querySelector<HTMLElement>("button");
-    initialFocus?.focus();
-    return () => {
-      if (previousFocus instanceof HTMLElement && previousFocus.isConnected)
-        previousFocus.focus();
-    };
-  }, []);
+  useDialogFocus(contentRef);
   return (
     <div
       role="dialog"
@@ -46,20 +36,6 @@ export function WorkspaceDialog({
         if (event.key === "Escape") {
           event.stopPropagation();
           onClose();
-        }
-        if (event.key === "Tab") {
-          const nodes = contentRef.current?.querySelectorAll<HTMLElement>(
-            "button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled)",
-          );
-          const first = nodes?.[0],
-            last = nodes?.[nodes.length - 1];
-          if (event.shiftKey && document.activeElement === first) {
-            event.preventDefault();
-            last?.focus();
-          } else if (!event.shiftKey && document.activeElement === last) {
-            event.preventDefault();
-            first?.focus();
-          }
         }
       }}
     >
@@ -104,7 +80,7 @@ export function DialogFooter({
   children: React.ReactNode;
 }) {
   return (
-    <div className="flex shrink-0 items-center justify-end gap-2 border-t border-[#23252d] bg-[#15161b] px-5 py-3">
+    <div className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-[#23252d] bg-[#15161b] px-5 py-3">
       <button type="button" onClick={onClose} className={secondaryButton}>
         Cancelar
       </button>
