@@ -1,210 +1,189 @@
-# TaskFlow 1.0.0
+# TaskFlow
 
-Plataforma web moderna para gerenciamento de projetos, tarefas, equipes, Kanban, indicadores, listas e calendários, desenvolvida com arquitetura 100% frontend, persistência local via LocalStorage e sem dependência de serviços externos.
+**Projetos, tarefas e equipes em um workspace local.**
 
-## Funcionalidades Implementadas
+[![Versão 1.0.0](https://img.shields.io/badge/vers%C3%A3o-1.0.0-5465ff)](https://github.com/VersettiDev/TaskFlow/tree/v1.0.0)
+[![Next.js 16.5.1](https://img.shields.io/badge/Next.js-16.5.1-000000?logo=nextdotjs&logoColor=white)](package.json)
+[![React 19.3.1](https://img.shields.io/badge/React-19.3.1-149eca?logo=react&logoColor=white)](package.json)
+[![TypeScript 5.9.3](https://img.shields.io/badge/TypeScript-5.9.3-3178c6?logo=typescript&logoColor=white)](package.json)
 
-- **Interface Workspace & Kanban**: topbar com busca instantânea, abas contextuais, sidebar responsiva com equipes e projetos, abas de visualização e quadro Kanban em 4 colunas (`Pendente`, `A fazer`, `Em andamento`, `Concluído`).
-- **Preferências Locais**:
-  - Configurações com visualização padrão ao abrir/alternar projetos, status e prioridade de novas tarefas, primeiro dia da semana e redução de movimento.
-  - Padrões novos não alteram tarefas existentes; criação por coluna mantém o status da coluna escolhida.
-  - Preferências persistidas no mesmo LocalStorage, com padrões compatíveis para dados das etapas anteriores.
-- **Backup, Importação e Restauração**:
-  - Exportação JSON completa de projetos, equipes, membros, tarefas, subtarefas, ordem, preferências, navegação e estado dos avisos.
-  - Importação com validação integral em memória, prévia de contagens e avisos, seguida de confirmação explícita antes de substituir o workspace.
-  - Arquivos de projeto são adicionados como cópias, preservando os dados existentes e resolvendo colisões de IDs, códigos e nomes. Preferências pessoais do destinatário permanecem inalteradas nesse fluxo.
-  - Restauração da demonstração original mediante confirmação, mantendo preferências pessoais.
-  - Cópia de recuperação do estado anterior, exportável em Configurações → Dados. Falhas de gravação bloqueiam importação/restauração antes de alterar a store em memória.
-- **Compartilhar Projeto**:
-  - O botão Compartilhar abre a exportação do projeto ativo em JSON, incluindo todas as suas tarefas, equipe e membros relacionados, independentemente dos filtros visíveis.
-  - Projetos, tarefas e membros sem relação com o recorte ficam fora do arquivo. Sem um projeto aberto, o botão apresenta uma indicação e fica desabilitado.
-- **Notificações Locais e Ajuda**:
-  - O sino reúne tarefas em aberto atrasadas e próximas entregas de todos os projetos, com contagem real de avisos não lidos e abertura da tarefa no projeto correspondente.
-  - Preferências permitem desativar avisos, escolher os tipos e antecedência de 1, 3 ou 7 dias. Hoje está incluído; tarefas concluídas ou sem prazo válido não geram avisos.
-  - Marcação de leitura e dispensa persistem; avisos dispensados podem ser restaurados sem alterar tarefas. Mudar o prazo ou passar de próxima entrega para atraso gera uma nova identificação de aviso.
-  - A data local é atualizada ao retornar à janela, mudar a visibilidade ou a cada minuto com a aplicação aberta. Sem notificações do sistema ou execução com a aplicação fechada.
-  - Modal Ajuda com instruções de projetos, equipes, visualizações, backup e atalhos reais de pesquisa, arraste, menus e abas.
-- **Experiência Consolidada**:
-  - Início abre a visão geral do projeto ativo. Foram removidos Carga de trabalho, Fluxo, Mensagens, Arquivos, Integrações, Documentos, Nova Página e Adicionar visualização.
-  - Modais contêm o foco e retornam ao disparador; drawer mobile fecha por Esc. Botões de ícone e textos truncados contam com rótulos e tooltips.
-  - Busca, calendário, menus, toasts e rodapés de modais adaptados a telas pequenas, incluindo 320 px, preservando cores, tipografia, componentes e arquitetura existentes.
-- **Gerenciamento de Projetos, Equipes e Membros**:
-  - Criação, edição e exclusão de projetos e equipes pelos botões e menus da sidebar, utilizando os mesmos tokens, cores e padrões dos modais existentes.
-  - Projetos com nome, descrição, equipe e responsável; cabeçalho, sidebar, abas e contadores atualizados em tempo real.
-  - Cadastro, edição e exclusão de membros locais em **Configurações → Gerenciar membros**, também acessível pela informação da equipe no cabeçalho do projeto. Equipes possuem cor e seleção de membros.
-  - Responsáveis das tarefas selecionados entre membros da equipe do projeto. Responsáveis já atribuídos continuam disponíveis ao editar ou transferir uma tarefa, mesmo que sua equipe tenha mudado.
-  - Tarefas vinculadas a um projeto, com seletor de projeto no formulário para transferências. Duplicações mantêm o vínculo original.
-- **Navegação e Isolamento por Projeto**:
-  - A sidebar abre e alterna projetos. A topbar permite abrir projetos existentes pelo botão `+`, criar novos pelo seletor, alternar abas e fechá-las sem excluir dados.
-  - Fechar a aba ativa seleciona uma aba vizinha; fechar a última apresenta um estado vazio, permitindo reabrir qualquer projeto. Abas já abertas não são duplicadas.
-  - Visão geral, lista, calendário, Kanban, busca da topbar, pesquisa global, filtros e contadores consultam exclusivamente o projeto ativo. O arraste altera apenas a ordem e o status das tarefas desse projeto.
-  - Projeto ativo, abas abertas, seção, visualização, expansão das seções da sidebar, busca e filtros de cada projeto persistem no LocalStorage.
-- **Visão Geral do Projeto**:
-  - Total de tarefas, contagens por status e prioridade e percentual de conclusão (`concluídas / total`), com estado vazio em 0%.
-  - Tarefas em aberto atrasadas e próximas entregas, incluindo hoje e o limite de hoje + 7 dias. Tarefas concluídas e datas inválidas não entram nessas listas.
-  - Gráficos de barras e anel feitos com SVG, CSS e Motion, com detalhes por mouse/teclado e abertura da lista ao selecionar uma distribuição ou segmento de progresso.
-  - Indicadores resumem **todas as tarefas do projeto ativo**, independentemente da busca e dos filtros salvos. Selecionar um gráfico aplica apenas a distribuição escolhida à lista e limpa restrições anteriores.
-  - Progresso representa a conclusão atual; não há série histórica simulada nem indicadores independentes da store.
-- **Lista de Tarefas**:
-  - Tabela com código, título, status, prioridade, responsáveis, organização, prazo, subtarefas e ações.
-  - Ordenação crescente/decrescente por código, título, status, prioridade, responsáveis, organização e prazo. Datas inválidas ficam ao final. A ordenação é local à visualização e não altera a ordem manual do Kanban; pode ser restaurada pelo botão **Restaurar ordem do quadro**.
-  - Edição rápida de status e prioridade; título abre o formulário existente. O mesmo menu contextual do Kanban permite editar, duplicar, mudar status/prioridade e excluir com confirmação.
-  - Pesquisa e filtros combináveis compartilhados com o quadro e o calendário.
-- **Calendário Mensal**:
-  - Grade de seis semanas, de domingo a sábado, posicionando as tarefas por prazo, com dias adjacentes e destaque do dia atual.
-  - Navegação entre meses/anos e botão **Hoje**; todas as tarefas de cada dia ficam acessíveis pela rolagem da célula.
-  - Selecionar um dia abre o formulário de criação com prazo e projeto preenchidos. Selecionar uma tarefa abre sua edição; alterar o prazo reposiciona o evento automaticamente.
-  - Acesso pela aba do projeto ou pela seção **Calendário** da sidebar, respeitando a busca e os filtros do projeto ativo.
-  - Tarefas sem prazo válido são sinalizadas e preservadas, sem atribuir datas fictícias. Formulários novos usam o dia atual quando abertos pelo cabeçalho ou Kanban.
-- **Gerenciamento Completo de Tarefas (CRUD)**:
-  - Criação de tarefas pelo cabeçalho do projeto ou diretamente por qualquer coluna do Kanban.
-  - Edição completa de título, descrição, status, prioridade, organização/cliente, prazo, responsáveis e lista interativa de subtarefas.
-  - Duplicação e exclusão de tarefas com modal de confirmação dedicado.
-  - Menu contextual compartilhado entre cartões e linhas da lista para editar, duplicar, alterar status, alterar prioridade e excluir.
-  - Validação de formulários em português brasileiro, atualização automática dos contadores e notificações toast.
-- **Drag and Drop Interativo (Dnd Kit)**:
-  - Movimentação de tarefas entre todas as colunas, incluindo colunas vazias.
-  - Reordenação de tarefas dentro da mesma coluna com `DragOverlay`, transições suaves e rolagem automática do quadro.
-  - Ativação por distância de ponteiro (`6px`) e isolamento de eventos em botões para não interferir em cliques e menus contextuais.
-  - Teclado: `Espaço` inicia e finaliza o arraste; setas movimentam a tarefa. `Esc` ou soltar fora das colunas cancela a operação sem salvar a prévia.
-  - Movimentação com busca ou filtros ativos preserva todas as tarefas ocultas; tarefas que deixam de corresponder ao status filtrado reaparecem ao limpar o filtro.
-- **Filtros Combináveis e Pesquisa Global**:
-  - Barra de filtros combináveis por status, prioridade, responsável e prazo (atrasadas, hoje, próximos 7 dias, este mês ou data específica), com chips indicadores e ação para limpar todos os filtros.
-  - Pesquisa por título, identificador, descrição e organização tanto no campo de busca da topbar quanto na paleta global via `Ctrl + K` / `Cmd + K` (ou botão `Ações rápidas ⌘K`), abrindo diretamente o modal de edição ao selecionar um resultado.
-  - A pesquisa global consulta todas as tarefas **do projeto ativo**, independentemente dos filtros do quadro, com navegação por setas e `Enter`, estado sem resultados, foco contido no diálogo e retorno do foco ao fechar. Os atalhos não sobrepõem formulários, confirmações ou gerenciamento de membros abertos.
-- **Persistência Local**: gerenciamento de estado global com Zustand (`persist`) armazenado em `LocalStorage`, mantendo status, posição/ordenação e exclusões após recarregar a página, com reidratação segura no Next.js App Router.
+![Quadro Kanban do TaskFlow com o projeto demonstrativo Finanças Mínimas](docs/screenshots/kanban-desktop.png)
 
-## Tecnologias e Versões
+[Produto](#o-produto) · [Funcionalidades](#funcionalidades) · [Screenshots](#galeria) · [Instalação](#instalação-e-execução-local) · [Arquitetura](#arquitetura) · [Testes](#testes-e-validações)
 
-| Tecnologia | Versão | Finalidade |
+## O produto
+
+O TaskFlow é uma plataforma de gerenciamento de projetos e produtividade que reúne planejamento, acompanhamento e organização de tarefas. A versão **1.0.0** oferece quatro visualizações do mesmo projeto — quadro Kanban, visão geral, lista e calendário — com atualização imediata a partir de uma única store Zustand.
+
+O workspace funciona no navegador, com interface em português brasileiro, tema escuro e navegação responsiva. Projetos, equipes e membros são cadastros locais. Os dados permanecem no LocalStorage e podem ser exportados em JSON, sem conta, autenticação ou envio a serviços externos.
+
+Na primeira utilização, a aplicação apresenta dados demonstrativos: **3 projetos, 3 equipes, 6 membros e 11 tarefas**. É possível editar esses dados ou restaurar a demonstração nas configurações, mediante confirmação.
+
+## Funcionalidades
+
+| Área | Recursos disponíveis |
+| --- | --- |
+| **Projetos** | Criação, edição, exclusão, descrição, equipe e responsável. Transferência obrigatória das tarefas antes de excluir um projeto que as contenha. |
+| **Equipes e membros** | Cadastro e edição, composição de equipes, atribuição de responsáveis e substituição de membros com vínculos ativos. Excluir uma equipe preserva seus projetos e tarefas. |
+| **Tarefas e subtarefas** | Criar, editar, duplicar, excluir com confirmação e transferir entre projetos. Título, descrição, status, prioridade, organização, prazo, responsáveis e checklist de subtarefas. |
+| **Kanban** | Quatro colunas: Pendente, A fazer, Em andamento e Concluído. Arraste com ponteiro ou teclado, reordenação, movimentação para colunas vazias e persistência da ordem. |
+| **Visão geral** | Contagens por status e prioridade, percentual de conclusão, tarefas atrasadas e próximas entregas. Gráficos interativos derivados dos dados do projeto. |
+| **Lista** | Tabela ordenável, edição rápida de status e prioridade, abertura do formulário e menu contextual compartilhado com o quadro. |
+| **Calendário** | Visualização mensal por prazo, navegação entre meses, retorno a hoje, criação pelo dia selecionado e edição de tarefas existentes. |
+| **Pesquisa e filtros** | Busca por título, código, descrição e organização; pesquisa global com `Ctrl + K` ou `Cmd + K`; filtros combináveis por status, prioridade, responsável e prazo. |
+| **Navegação** | Alternância de projetos pela sidebar; abertura, alternância e fechamento de abas na topbar. Projeto ativo, abas, visualização, buscas e filtros persistidos. |
+| **Preferências** | Visualização padrão, status e prioridade iniciais, primeiro dia da semana, redução de movimento e opções de avisos locais. |
+| **Backup e recuperação** | Exportação completa, importação validada com prévia, cópia anterior recuperável e restauração da demonstração com confirmação. |
+| **Compartilhar** | Exportação JSON do projeto ativo com suas tarefas, equipe e membros relacionados. A importação adiciona o projeto como cópia, sem sobrescrever os projetos existentes. |
+| **Avisos e ajuda** | Notificações locais de atrasos e próximas entregas, leitura e dispensa persistidas, abertura da tarefa e modal de instruções e atalhos. |
+
+Quadro, lista, calendário e pesquisas respeitam o **projeto ativo**. A visão geral resume todas as tarefas desse projeto, mesmo com filtros salvos; selecionar um gráfico abre a lista com a distribuição escolhida. A pesquisa global também consulta todas as tarefas do projeto ativo, independentemente dos filtros visíveis. O sino reúne avisos de todos os projetos.
+
+Filtros de grupos diferentes são combinados com **E**; múltiplas seleções no mesmo grupo, com **OU**. Prazos seguem o dia local do navegador. Próximos 7 dias inclui hoje e o limite de hoje + 7 dias. Mês exibido no calendário e ordenação da lista são estados temporários da visualização; a ordenação da lista não altera a ordem manual do quadro.
+
+### Atalhos
+
+| Atalho | Ação |
+| --- | --- |
+| `Ctrl + K` / `Cmd + K` | Abrir ou fechar a pesquisa global, quando não houver outro formulário ou diálogo aberto. |
+| `↑` / `↓` e `Enter` | Navegar pelos resultados da pesquisa e abrir a tarefa selecionada. |
+| `Espaço` e setas | Iniciar o arraste de um cartão focado, movimentá-lo e confirmar com `Espaço`. |
+| `Esc` | Cancelar o arraste ou fechar o diálogo, menu ou sidebar mobile aberto. |
+| `Tab` / `Shift + Tab` | Navegar pelos controles; o foco permanece dentro dos modais abertos. |
+
+## Galeria
+
+Capturas reais do build de produção, feitas em **10/12/2026**, com os dados demonstrativos originais no Chromium **160.0.8195.19**. As telas desktop têm **1920 × 1080 px**; a tela mobile tem **390 × 844 px**. O calendário foi navegado até novembro de 2026, mês que contém os prazos da demonstração. Os indicadores refletem os dados e a data da captura.
+
+| Quadro Kanban | Visão geral |
+| --- | --- |
+| ![Kanban com quatro colunas e tarefas demonstrativas](docs/screenshots/kanban-desktop.png) | ![Indicadores, distribuições por status e prioridade e progresso do projeto](docs/screenshots/visao-geral-desktop.png) |
+
+| Lista de tarefas | Calendário |
+| --- | --- |
+| ![Tabela de tarefas com edição rápida, responsáveis e prazos](docs/screenshots/lista-tarefas-desktop.png) | ![Calendário mensal com as tarefas de novembro de 2026](docs/screenshots/calendario-desktop.png) |
+
+| Edição de tarefa | Pesquisa global |
+| --- | --- |
+| ![Modal de edição com responsáveis e subtarefas](docs/screenshots/modal-tarefa-desktop.png) | ![Pesquisa global mostrando resultados para Wireframe](docs/screenshots/pesquisa-global-desktop.png) |
+
+| Configurações | Interface mobile |
+| --- | --- |
+| ![Preferências locais e opções de notificações](docs/screenshots/configuracoes-desktop.png) | <img src="docs/screenshots/interface-mobile.png" alt="Visão geral responsiva em uma tela de 390 por 844 pixels" width="220"> |
+
+As imagens originais estão em [docs/screenshots](docs/screenshots).
+
+## Tecnologias e versões
+
+Versões instaladas e verificadas com `npm ci` e `npm ls --depth=0`, conforme o [package-lock.json](package-lock.json):
+
+| Tecnologia | Versão | Uso |
 | --- | --- | --- |
-| **Next.js (App Router)** | `16.5.1` | Framework React e roteamento App Router |
-| **React / React DOM** | `19.3.1` | Biblioteca de interface de usuário |
-| **TypeScript** | `5.9.3` | Tipagem estática rigorosa |
-| **Tailwind CSS** | `4.3.5` | Estilização utilitária e tokens visuais |
-| **Zustand** | `5.1.0` | Estado global e persistência em `LocalStorage` |
-| **Dnd Kit (`@dnd-kit/core`, `sortable`, `utilities`)** | `6.3.1` / `10.0.0` / `3.2.2` | Drag and drop, reordenação e rolagem automática |
-| **Lucide React** | `1.89.0` | Conjunto de ícones vetoriais |
-| **Motion** | `15.0.2` | Transições e microinterações |
-| **ESLint** | `9.39.5` | Análise estática e qualidade de código |
-| **Playwright Test** (desenvolvimento) | `1.66.0` | Testes de lógica e fluxos das etapas 3 a 6 em Chromium |
+| Next.js / eslint-config-next | 16.5.1 | App Router, desenvolvimento e build de produção. |
+| React / React DOM | 19.3.1 | Interface e componentes. |
+| TypeScript | 5.9.3 | Tipagem estática. |
+| Tailwind CSS / @tailwindcss/postcss | 4.3.5 | Estilização e tokens visuais. |
+| Zustand | 5.1.0 | Estado compartilhado e persistência local. |
+| @dnd-kit/core | 6.3.1 | Arraste de tarefas. |
+| @dnd-kit/sortable | 10.0.0 | Reordenação do Kanban. |
+| @dnd-kit/utilities | 3.2.2 | Transformações do arraste. |
+| Motion | 15.0.2 | Animações e transições. |
+| Lucide React | 1.89.0 | Ícones vetoriais. |
+| ESLint | 9.39.5 | Análise estática. |
+| Playwright Test | 1.66.0 | Testes de lógica e fluxos no Chromium. |
 
-## Requisitos
+Os gráficos utilizam SVG, CSS e Motion, sem biblioteca adicional de gráficos. As faixas de dependências ficam no [package.json](package.json); o lockfile registra as versões resolvidas para instalações reproduzíveis.
 
-- **Node.js**: `20.x` ou superior (validado em `v24.21.0`)
-- **npm**: `10.x` ou superior (validado em `11.19.0`)
+## Requisitos de ambiente
 
-## Estrutura do Projeto
+- **Node.js 20.9.0 ou superior**, conforme o requisito do Next.js instalado.
+- **npm** compatível com a versão de Node escolhida. Ambiente validado: **Node.js 24.21.0 e npm 11.19.0**, no Windows.
+- Git para clonar o repositório; acesso à rede para baixar as dependências e o navegador de testes.
+- Navegador moderno com JavaScript e LocalStorage disponíveis.
+- Chromium do Playwright para executar a suíte automatizada.
 
-```text
-src/
-├── app/
-│   ├── globals.css          # Tokens de tema escuro e configuração Tailwind v4
-│   ├── layout.tsx           # Layout raiz (pt-BR) sem dependências externas
-│   └── page.tsx             # Página principal do workspace
-├── components/
-│   ├── board/               # Cabeçalho, abas, filtros, quadro Kanban Dnd Kit e modais
-│   ├── layout/              # Topbar com busca rápida, Sidebar responsiva e AppShell
-│   ├── search/              # Modal de pesquisa global (Ctrl/Cmd + K)
-│   ├── workspace/           # Modais de entidades, preferências, dados, notificações, ajuda e exportação
-│   ├── ui/                  # Componentes atômicos reutilizáveis (logo, avatares, badges, toast)
-│   └── views/               # Visão geral, gráficos, lista, calendário e avisos das demais abas
-├── data/
-│   └── mock-data.ts         # Dados demonstrativos iniciais em português brasileiro
-├── lib/
-│   ├── data-transfer.ts     # Validação de backups, exportação e importação de projeto como cópia
-│   ├── local-persistence.ts # Snapshots e gravação antes da substituição em memória
-│   ├── local-preferences.ts # Padrões e compatibilidade de preferências/avisos locais
-│   ├── task-notifications.ts # Avisos derivados dos prazos reais
-│   ├── use-dialog-focus.ts  # Contenção e retorno de foco
-│   ├── use-local-today.ts   # Atualização do dia local
-│   ├── date-utils.ts        # Conversão e formatação de datas para exibição e formulário
-│   ├── kanban-reorder.ts    # Lógica pura de movimentação e reordenação entre colunas
-│   ├── task-filters.ts      # Predicados de busca e filtros combináveis
-│   ├── task-views.ts        # Indicadores, ordenação sem mutação e grade mensal
-│   └── workspace-state.ts   # Migração, integridade de referências e membros por projeto
-├── store/
-│   └── useTaskStore.ts      # Store Zustand de tarefas, projetos, equipes, membros e navegação
-└── types/
-    └── taskflow.ts          # Definições de tipos TypeScript do domínio
+Não é necessário configurar variáveis de ambiente, credenciais ou serviços externos para executar a aplicação.
 
-tests/
-├── phase3.spec.ts           # Regressão: arraste, persistência, pesquisa e filtros
-├── phase4.spec.ts           # Projetos, equipes, membros, migrações, navegação e isolamento
-├── phase5.spec.ts           # Indicadores, gráficos, lista, calendário e sincronização entre visões
-├── data-transfer.spec.ts    # Validação, compatibilidade, recortes, colisões e avisos
-├── phase6.spec.ts           # Preferências, downloads, importação, restauração, avisos e acessibilidade
-└── fixtures/workspace.ts    # Dados isolados dos novos testes
-playwright.config.ts        # Chromium e servidor local de produção para os testes
-```
-
-## Instalação e Execução
-
-1. Clone o repositório e acesse o diretório do projeto:
+## Instalação e execução local
 
 ```bash
 git clone https://github.com/VersettiDev/TaskFlow.git
 cd TaskFlow
-```
-
-2. Instale as dependências:
-
-```bash
-npm install
-```
-
-3. Inicie o servidor de desenvolvimento:
-
-```bash
+npm ci
 npm run dev
 ```
 
-4. Acesse a aplicação em [http://localhost:3000](http://localhost:3000).
+Acesse [http://localhost:3000](http://localhost:3000). Para obter especificamente a versão estável, execute `git checkout v1.0.0` antes de `npm ci`.
 
-## Scripts Disponíveis
+Para executar o build de produção, encerre o servidor de desenvolvimento e rode:
 
-- `npm run dev` — Inicia o ambiente de desenvolvimento com Turbopack.
-- `npm run build` — Gera o build de produção otimizado.
-- `npm run start` — Inicia o servidor de produção após o build.
-- `npm run lint` — Executa a verificação de lint com ESLint.
-- `npm run typecheck` — Executa a verificação de tipos com `tsc --noEmit`.
-- `npm run test:e2e` — Executa os testes de lógica e os fluxos de navegador das etapas 3 a 6 sobre o build de produção.
+```bash
+npm run build
+npm run start
+```
 
-## Comportamento dos Filtros e Persistência
+### Comandos disponíveis
 
-- Os grupos de status, prioridade, responsável e prazo são combinados com **E**. Múltiplos valores dentro de um mesmo grupo são combinados com **OU**. A busca da topbar também restringe quadro, lista e calendário. A visão geral mantém o resumo completo do projeto, identificado na própria tela.
-- Os prazos usam o dia local do navegador: atrasadas são anteriores a hoje; hoje corresponde à data atual; próximos 7 dias inclui hoje e o limite de hoje + 7 dias; este mês inclui todo o mês corrente. A data específica começa no dia local e pode ser alterada ou apagada.
-- Chips permitem remover cada seleção; **Limpar filtros** também limpa a busca da topbar. Busca e filtros são independentes por projeto e agora são restaurados ao alternar projetos ou recarregar.
-- A chave `taskflow-tasks-storage` mantém o esquema Zustand na versão **`2`**. A posição no array de tarefas define a ordem de cada coluna; status e ordem são salvos juntos somente ao concluir um arraste válido, preservando as tarefas de outros projetos.
+| Comando | Finalidade |
+| --- | --- |
+| `npm ci` | Instalar as dependências exatamente a partir do lockfile. |
+| `npm run dev` | Iniciar o servidor de desenvolvimento com Turbopack. |
+| `npm run build` | Gerar o build de produção. |
+| `npm run start` | Servir o build de produção na porta 3000. |
+| `npm run lint` | Executar o ESLint. |
+| `npm run typecheck` | Executar `tsc --noEmit`. |
+| `npm run test:e2e` | Executar as cinco suítes Playwright, incluindo testes de lógica. |
+| `npx playwright install chromium` | Instalar o navegador necessário aos testes. |
 
-## Migração e Exclusões Seguras
+## Arquitetura
 
-- Dados das versões `0` e `1` são migrados automaticamente na mesma chave. Tarefas antigas sem projeto são associadas ao **Projeto Finanças Mínimas**, que já era o projeto ativo nas etapas anteriores. IDs, conteúdo, exclusões, subtarefas, ordem, status, responsáveis personalizados e sequência dos códigos são preservados.
-- Antes da migração, a store tenta guardar uma cópia do conteúdo original em `taskflow-tasks-storage-v0-backup` ou `taskflow-tasks-storage-v1-backup`, sem sobrescrever uma cópia existente. Se não houver espaço para essa cópia opcional, a migração continua carregando os dados originais.
-- Projetos, equipes, membros e tarefas intencionalmente vazios continuam vazios após recarregar. Referências a equipes removidas são desvinculadas; tarefas com um projeto inexistente recebem um projeto recuperado. Membros presentes em atribuições antigas são recuperados no cadastro.
-- **Excluir projeto com tarefas exige escolher outro projeto de destino**. As tarefas são transferidas com seus dados e responsáveis. A exclusão do último projeto com tarefas fica bloqueada até existir outro destino. Projetos vazios podem ser excluídos, inclusive o último.
-- **Excluir equipe** desvincula seus projetos e preserva projetos, membros, responsáveis e tarefas. Remover membros de uma equipe ou alterar a equipe de um projeto também preserva as atribuições já existentes.
-- **Excluir membro responsável por tarefas ou projetos exige um substituto**. A substituição atualiza atribuições, equipes, responsáveis de projetos e filtros salvos. Membros sem atribuições podem ser removidos sem substituição.
-- Renomear um membro atualiza os avatares e nomes das atribuições existentes. Fechar abas preserva todos os dados; excluir projetos limpa suas abas e preferências para evitar referências inválidas.
+```text
+src/
+├── app/                    # Entrada App Router, layout e estilos globais
+├── components/
+│   ├── board/              # Kanban, filtros e formulários de tarefas
+│   ├── layout/             # AppShell, sidebar e topbar
+│   ├── search/             # Pesquisa global
+│   ├── ui/                 # Avatares, badges, logo e toasts
+│   ├── views/              # Visão geral, gráficos, lista e calendário
+│   └── workspace/          # Projetos, equipes, membros, dados e preferências
+├── data/mock-data.ts       # Demonstração inicial
+├── lib/                    # Regras puras, datas, migração, backup e hooks
+├── store/useTaskStore.ts   # Store Zustand e ações do domínio
+└── types/taskflow.ts       # Tipos de tarefas e workspace
+tests/                     # Cinco suítes e fixtures isoladas
+docs/screenshots/          # Capturas reais da versão 1.0.0
+playwright.config.ts       # Chromium e servidor de produção dos testes
+package-lock.json          # Versões resolvidas das dependências
+```
 
-## Formato dos Backups e Proteção dos Dados
+As visualizações compartilham os dados e as ações da store. Regras de ordenação, filtros, indicadores, calendário, notificações e transferência de dados ficam em `src/lib`. A reidratação ocorre no cliente, preservando a renderização inicial do Next.js. Não há rotas de API nem backend de negócio.
 
-Em **Configurações → Dados**, exporte o backup completo ou escolha um JSON para importar. Os arquivos exportados identificam `format: "taskflow"`, `formatVersion: 1`, `schemaVersion: 2`, escopo `workspace` ou `project`, data de exportação e conteúdo em `data`. Também são aceitos snapshots Zustand `{ "state": ..., "version": 0 | 1 | 2 }` e objetos completos de estado v2. JSON UTF-8 com BOM é aceito.
+## Persistência e privacidade
 
-- O limite de importação é **10 MiB**. Conteúdos corrompidos, versões futuras/desconhecidas, listas ou tipos incorretos, IDs/códigos duplicados, referências inválidas, chaves reservadas e cores que tentam carregar recursos externos são rejeitados antes de qualquer gravação. Os campos conhecidos são projetados para o snapshot; funções e campos desconhecidos não entram na store.
-- Datas legadas sem prazo válido são preservadas e sinalizadas na prévia, sem inventar datas ou descartar tarefas. A navegação de áreas antigas removidas é ajustada para as visualizações disponíveis.
-- **Backup completo:** a prévia exige marcar o entendimento da substituição e confirmar **Substituir dados atuais**. Cancelar ou pressionar Esc mantém os dados atuais.
-- **Arquivo de projeto:** adiciona uma cópia, com novos IDs de projeto/tarefas e códigos únicos. Membros com o mesmo ID e representação idêntica são reutilizados; demais membros e equipes recebem IDs próprios. Todas as referências são remapeadas, sem sobrescrever entidades locais.
-- Antes de importar ou restaurar, `taskflow-recovery-storage` recebe uma cópia do snapshot anterior. A chave guarda **somente o estado anterior à última operação**, substituindo a cópia anterior. Para recuperar, use **Exportar cópia anterior** e importe esse arquivo mediante confirmação.
-- Se faltar espaço ou acesso ao LocalStorage para salvar a cópia ou o novo snapshot, a operação é bloqueada e os dados atuais em memória e disco permanecem intactos. As preferências também só são aplicadas após a gravação bem-sucedida. O armazenamento do navegador tem limites próprios; o tamanho máximo aceito pelo importador não garante espaço para persistir o arquivo.
-- A restauração substitui projetos, equipes, membros, tarefas e navegação pelos exemplos originais, preservando preferências pessoais. A contagem de subtarefas de tarefas legadas também é preservada ao duplicá-las.
-- O esquema permanece em **2**, com campos aditivos `preferences` e `notifications`. Snapshots v2 antigos recebem valores padrão; as migrações de v0/v1 continuam disponíveis. Backups operacionais de recuperação/migração não são incluídos no arquivo completo, que exporta o estado atual do workspace.
+Os dados ficam no **LocalStorage da origem e do perfil de navegador utilizados**, na chave `taskflow-tasks-storage`. O esquema persistido é a versão **2** e inclui tarefas, subtarefas, ordem, projetos, equipes, membros, navegação, preferências e estado dos avisos. Snapshots antigos das versões 0 e 1 são migrados; snapshots v2 anteriores recebem os padrões de preferências compatíveis.
 
-Os arquivos são gerados e lidos no navegador. Exportar dados é a forma de guardar uma cópia fora do armazenamento local; nenhum dado é enviado a serviços externos.
+A aplicação não envia os dados do workspace a servidores ou serviços externos. Os arquivos JSON são gerados e lidos no navegador. Os dados locais não são criptografados pela aplicação e ficam acessíveis a quem utiliza o mesmo perfil do navegador. **Limpar os dados do site ou trocar de origem, navegador ou dispositivo pode tornar o workspace indisponível; mantenha backups exportados.**
 
-## Validação das Etapas 3 a 6
+### Backup, importação e recuperação
 
-Instale o navegador de testes uma vez e execute:
+Em **Configurações → Dados**, exporte o workspace completo, importe um arquivo ou restaure a demonstração. O botão **Compartilhar** exporta somente o projeto ativo e seus vínculos, incluindo as tarefas ocultas pelos filtros.
+
+- **Backup completo:** prévia e confirmação explícita antes de substituir o estado atual.
+- **Projeto compartilhado:** importação como cópia, com remapeamento de IDs e códigos para preservar os dados existentes e as preferências pessoais.
+- **Validação:** arquivos de até **10 MiB**, com checagem de formato, versões, tipos, IDs, códigos e referências. Arquivos inválidos são rejeitados antes de gravar ou alterar a store.
+- **Compatibilidade:** formato TaskFlow com `formatVersion: 1`, `schemaVersion: 2` e escopo `workspace` ou `project`; snapshots Zustand v0/v1/v2 e objetos completos de estado v2 também são aceitos. Datas legadas inválidas são sinalizadas, sem descartar tarefas nem inventar prazos.
+- **Recuperação:** antes de importar ou restaurar, o estado anterior é salvo em `taskflow-recovery-storage`. A opção **Exportar cópia anterior** permite baixar esse estado e reimportá-lo mediante confirmação. A chave mantém somente a cópia anterior à última substituição.
+- **Falhas de gravação:** se não for possível guardar a cópia anterior ou o novo estado, a substituição é bloqueada e os dados atuais permanecem intactos. O limite aceito pelo importador não garante espaço disponível no navegador.
+- **Demonstração:** restauração mediante confirmação, preservando as preferências pessoais.
+
+Migrações tentam manter uma cópia opcional do snapshot original em `taskflow-tasks-storage-v0-backup` ou `taskflow-tasks-storage-v1-backup`, sem sobrescrever uma cópia existente. A falta de espaço para essa cópia opcional não impede a migração. Cópias operacionais de recuperação e migração não integram o backup completo do estado atual.
+
+Exclusões preservam a integridade dos vínculos: projetos com tarefas exigem outro projeto de destino, equipes são desvinculadas sem apagar seus projetos e membros com atribuições exigem um substituto. Fechar uma aba não exclui dados.
+
+## Testes e validações
+
+Para reproduzir as verificações após `npm ci`:
 
 ```bash
 npx playwright install chromium
@@ -214,24 +193,37 @@ npm run typecheck
 npm run test:e2e
 ```
 
-O Playwright inicia e encerra um servidor de produção local em `http://127.0.0.1:3100`. Para usar um servidor já iniciado em outra URL, configure `PLAYWRIGHT_BASE_URL`. Os testes utilizam contextos isolados e dados próprios no LocalStorage, sem modificar os dados do seu navegador habitual. As verificações de prazo fixam o relógio em 10/12/2026 para conferir os limites de dia, semana e mês de forma reproduzível.
+Execute o build antes do typecheck em uma instalação nova, pois ele gera os tipos de rotas do Next.js. Reserve a porta **3100** para o servidor de produção iniciado pelo Playwright. A variável opcional `PLAYWRIGHT_BASE_URL` permite testar um servidor já iniciado em outra URL.
 
-Os 23 cenários cobrem reordenação nos dois sentidos, inserção entre colunas, todas as colunas vazias, persistência após recarregar, cancelamento, tarefas ocultas por filtros, rolagem horizontal, teclado e menus, `Ctrl + K` e `Cmd + K`, busca por título/código/descrição/organização, foco e estados vazios da pesquisa, combinação de filtros, remoção de chips e limites de prazo. A suíte também verifica erros JavaScript e de hidratação no console do navegador. Falhas geram captura de tela e trace em `test-results/`.
+Os testes usam contextos de navegador e dados isolados, sem alterar o LocalStorage do seu navegador habitual. Casos de prazo fixam a data em 10/12/2026 para verificar limites de dia, semana e mês. Falhas preservam screenshots e traces em `test-results/`.
 
-Os 21 cenários adicionais cobrem migrações das versões 0 e 1, cópia opcional sem espaço, referências inválidas, dados vazios, CRUD de projetos/equipes/membros, substituição de responsáveis, transferência e isolamento de tarefas, abas e preferências persistidas, validações e cancelamento dos formulários, navegação por teclado e fluxo mobile. Incluem o fluxo completo de cadastrar um membro, criar sua equipe e projeto e atribuir uma nova tarefa.
+### Resultado da validação da versão 1.0.0
 
-Validação das etapas 3 e 4 em 10/12/2026: **44/44 cenários de navegador aprovados**, além de lint, typecheck e build, sem erros JavaScript ou de hidratação no console.
+Verificação realizada em **10/12/2026**, em uma cópia nova do repositório, sem `node_modules` nem `.next` prévios, com Node.js **24.21.0** e npm **11.19.0**:
 
-Na quinta etapa, os 26 novos cenários validam indicadores e limites de prazo, gráficos com mouse e teclado, abertura de listas filtradas, edição em tempo real, projetos vazios, ordenação sem mutação, edição rápida e menu compartilhado, pesquisa/filtros entre visões, navegação mensal/anual, ano bissexto, criação por dia, cancelamento, edição e transferência de tarefas, persistência e rolagem mobile. Dados legados com data de exibição válida continuam funcionando sem `dueDateISO`.
+| Verificação | Resultado |
+| --- | --- |
+| Instalação limpa — `npm ci` | Aprovada; 0 vulnerabilidades reportadas pela auditoria do npm. |
+| `npm run lint` | Aprovado. |
+| `npm run typecheck` | Aprovado. |
+| `npm run build` | Aprovado; página principal e página de erro geradas como conteúdo estático. |
+| `tests/data-transfer.spec.ts` | **38/38** — lógica de transferência, validação, compatibilidade e avisos. |
+| `tests/phase3.spec.ts` | **23/23** — arraste, reordenação, persistência, pesquisa e filtros. |
+| `tests/phase4.spec.ts` | **21/21** — projetos, equipes, membros, migrações, abas e isolamento. |
+| `tests/phase5.spec.ts` | **26/26** — indicadores, gráficos, lista, calendário e sincronização. |
+| `tests/phase6.spec.ts` | **32/32** — preferências, exportação, importação, recuperação, avisos, ajuda e responsividade. |
+| **Total das cinco suítes** | **140/140 aprovados: 38 testes de lógica e 102 de navegador.** |
+| Capturas e inspeção visual | **8 screenshots reais**, com dados demonstrativos preservados, sem erros no console nem requisições a serviços externos durante a captura. |
 
-Validação final da quinta etapa em 10/12/2026: **70/70 cenários aprovados** (44 de regressão e 26 novos), além de **lint, typecheck e build aprovados**. Sem erros JavaScript ou de hidratação no console. Inspeção visual em desktop e mobile confirmou a identidade existente e a rolagem contida na tabela/calendário. O cenário antigo de arraste por teclado passou em 10 repetições consecutivas após sincronizar a confirmação com a prévia visível, preservando as verificações de ordem e menu.
+Os cenários de navegador também verificam erros JavaScript e de hidratação no console. Os testes incluem larguras de 320, 390 e 768 px, cancelamento de operações, falhas de armazenamento e rejeição de importações inválidas sem perda do estado atual.
 
-A quinta etapa mantém o esquema de persistência na versão **2**, sem migração adicional nem novas dependências. Os mesmos dados e ações Zustand alimentam todas as visualizações. A aba escolhida continua persistida; mês exibido e ordenação da lista são estados locais da visualização e começam no mês atual e na ordem do quadro ao reabri-la.
+O npm emitiu um aviso de suporte descontinuado para o ESLint 9.39.5 durante a instalação; o comando de lint concluiu com sucesso. As dependências e o lockfile existentes foram preservados nesta finalização.
 
-Na sexta etapa, a suíte inclui testes de lógica de validação, importação/exportação, integridade de referências, compatibilidade, colisões e notificações; os fluxos de navegador verificam preferências, downloads reais, substituição e recuperação, falhas de gravação, cancelamento, restauração, leitura/dispensa de avisos, passagem de dia, ajuda, foco e larguras de 320, 390 e 768 px. As seleções de Configurações da etapa 4 agora passam pelo botão Gerenciar membros; a verificação da quinta etapa foi ajustada à concordância dos rótulos de acessibilidade.
+## Limitações da versão atual
 
-Validação final da sexta etapa em 10/12/2026: **140/140 testes aprovados**, sendo **38 de lógica e 102 de navegador** (70 cenários anteriores e 32 novos fluxos). **Lint, typecheck e build aprovados**. Sem erros JavaScript ou de hidratação no console. Inspeção visual em desktop e mobile confirmou os mesmos tokens, alinhamentos e padrões dos modais, incluindo 320 px; não houve requisições a serviços externos. A revisão também verificou os botões da aplicação e removeu os controles sem ação.
-
-Os testes de proteção de dados confirmam que arquivos inválidos não alteram o snapshot existente, que substituições e restaurações exigem confirmação e que falhas ao gravar o destino ou a cópia anterior preservam memória e armazenamento. Membros distintos com a mesma aparência mantêm atribuições distintas ao importar projetos.
-
-A aplicação está preparada como **TaskFlow 1.0.0**, com escopo encerrado na sexta etapa, sem novas dependências de execução. Identidade visual e arquitetura das etapas anteriores foram preservadas. A aplicação continua 100% frontend, sem autenticação, colaboração remota, backend, APIs ou serviços externos.
+- Uso local, sem autenticação, permissões por pessoa, colaboração remota, backend, APIs ou sincronização entre dispositivos. Equipes e responsáveis são cadastros organizacionais locais.
+- Compartilhar gera um arquivo JSON; não cria links públicos nem sincronização em tempo real.
+- Avisos aparecem dentro da aplicação enquanto ela está aberta. Não há notificações do sistema nem execução em segundo plano com a aplicação fechada.
+- LocalStorage depende da disponibilidade e da cota do navegador. A aplicação não oferece backup remoto automático; exporte seus dados regularmente.
+- Os gráficos mostram a distribuição e a conclusão atuais, sem histórico temporal de produtividade.
+- Tabelas e calendário usam rolagem interna em telas estreitas. A validação automatizada desta versão foi feita em Chromium; Firefox e Safari não integram a suíte atual.
