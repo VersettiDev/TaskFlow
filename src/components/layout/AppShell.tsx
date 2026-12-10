@@ -13,24 +13,32 @@ import { GlobalSearchModal } from "@/components/search/GlobalSearchModal";
 import { ToastContainer } from "@/components/ui/ToastContainer";
 import { SecondaryViewNotice } from "@/components/views/SecondaryViewNotice";
 import {
-  INITIAL_PROJECTS,
-  INITIAL_TEAMS,
-  INITIAL_TOPBAR_TABS,
-  KANBAN_COLUMNS,
-} from "@/data/mock-data";
+  EntityDeleteDialog,
+  MembersManager,
+  ProjectEditor,
+  ProjectPicker,
+  TeamEditor,
+} from "@/components/workspace/WorkspaceModals";
+import { KANBAN_COLUMNS } from "@/data/mock-data";
 import {
   DEFAULT_TASK_FILTERS,
   matchesTaskFilters,
   matchesTaskSearch,
 } from "@/lib/task-filters";
+import {
+  EMPTY_PROJECT_PREFERENCES,
+  membersForProject,
+} from "@/lib/workspace-state";
 import { useTaskStore } from "@/store/useTaskStore";
 import type {
   BoardViewTabId,
+  ProjectItem,
   SidebarNavId,
   TaskFilters,
   TaskFormPayload,
   TaskItem,
   TaskStatus,
+  TeamItem,
   TopbarTab,
 } from "@/types/taskflow";
 
@@ -44,7 +52,6 @@ const VIEW_TAB_LABELS: Record<BoardViewTabId, string> = {
   messages: "Mensagens",
   files: "Arquivos",
 };
-
 const NAV_LABELS: Record<SidebarNavId, string> = {
   home: "Início",
   calendar: "Calendário",
@@ -52,248 +59,409 @@ const NAV_LABELS: Record<SidebarNavId, string> = {
   integration: "Integrações",
   documents: "Documentos",
 };
+type Editor =
+  | { kind: "project"; item: ProjectItem | null }
+  | { kind: "team"; item: TeamItem | null };
+type PendingDeletion =
+  | { kind: "project"; item: ProjectItem }
+  | { kind: "team"; item: TeamItem };
 
 export function AppShell() {
-  const tasks = useTaskStore((state) => state.tasks);
-  const createTask = useTaskStore((state) => state.createTask);
-  const updateTask = useTaskStore((state) => state.updateTask);
-  const deleteTask = useTaskStore((state) => state.deleteTask);
-  const duplicateTask = useTaskStore((state) => state.duplicateTask);
-  const updateTaskStatus = useTaskStore((state) => state.updateTaskStatus);
-  const updateTaskPriority = useTaskStore((state) => state.updateTaskPriority);
-  const commitBoardTasks = useTaskStore((state) => state.commitBoardTasks);
-
-  const [topbarTabs, setTopbarTabs] =
-    useState<TopbarTab[]>(INITIAL_TOPBAR_TABS);
-  const [activeTopbarTabId, setActiveTopbarTabId] = useState<string>("design");
-  const [searchQuery, setSearchQuery] = useState<string>("");
-  const [filters, setFilters] = useState<TaskFilters>(DEFAULT_TASK_FILTERS);
-  const [activeNav, setActiveNav] = useState<SidebarNavId>("tasks");
-  const [activeProjectId, setActiveProjectId] =
-    useState<string>("minimal-finance");
-  const [activeViewTab, setActiveViewTab] = useState<BoardViewTabId>("board");
-  const [mobileSidebarOpen, setMobileSidebarOpen] = useState<boolean>(false);
-
-  // Modais de CRUD e pesquisa global (Ctrl/Cmd + K)
-  const [isTaskModalOpen, setIsTaskModalOpen] = useState<boolean>(false);
+  const store = useTaskStore();
+  const { tasks, projects, teams, members, navigation } = store;
+  const { activeProjectId, activeNav, activeViewTab } = navigation;
+  const activeProject = projects.find(
+    (project) => project.id === activeProjectId,
+  );
+  const preferences =
+    (activeProjectId && navigation.projectPreferences[activeProjectId]) ||
+    EMPTY_PROJECT_PREFERENCES;
+  const { searchQuery, filters } = preferences;
+  const projectTasks = useMemo(
+    () => tasks.filter((task) => task.projectId === activeProjectId),
+    [tasks, activeProjectId],
+  );
+  const filteredTasks = useMemo(
+    () =>
+      projectTasks.filter(
+        (task) =>
+          matchesTaskSearch(task, searchQuery) &&
+          matchesTaskFilters(task, filters),
+      ),
+    [projectTasks, searchQuery, filters],
+  );
+  const taskCounts = useMemo(
+    () =>
+      tasks.reduce<Record<string, number>>((counts, task) => {
+        if (task.projectId)
+          counts[task.projectId] = (counts[task.projectId] ?? 0) + 1;
+        return counts;
+      }, {}),
+    [tasks],
+  );
+  const projectMembers = useMemo(() => {
+    const available = membersForProject(activeProject, { teams, members });
+    const ids = new Set([
+      ...available.map((member) => member.id),
+      ...projectTasks.flatMap((task) =>
+        task.assignees.map((member) => member.id),
+      ),
+    ]);
+    return members.filter((member) => ids.has(member.id));
+  }, [activeProject, teams, members, projectTasks]);
+  const topbarTabs: TopbarTab[] = navigation.openProjectIds.flatMap((id) => {
+    const project = projects.find((item) => item.id === id);
+    return project
+      ? [
+          {
+            id,
+            label: project.name,
+            icon: id === "ui-preview" ? ("code" as const) : ("tag" as const),
+          },
+        ]
+      : [];
+  });
+  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+  const [isTaskModalOpen, setIsTaskModalOpen] = useState(false);
   const [taskToEdit, setTaskToEdit] = useState<TaskItem | null>(null);
   const [defaultCreateStatus, setDefaultCreateStatus] =
     useState<TaskStatus>("todo");
   const [taskPendingDelete, setTaskPendingDelete] = useState<TaskItem | null>(
     null,
   );
-  const [isGlobalSearchOpen, setIsGlobalSearchOpen] = useState<boolean>(false);
-
-  // Reidrata o estado persistido no LocalStorage somente após montagem no cliente.
+  const [isGlobalSearchOpen, setIsGlobalSearchOpen] = useState(false);
+  const [editor, setEditor] = useState<Editor | null>(null);
+  const [pendingDeletion, setPendingDeletion] =
+    useState<PendingDeletion | null>(null);
+  const [membersOpen, setMembersOpen] = useState(false);
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const workspaceModalOpen = Boolean(
+    editor || pendingDeletion || membersOpen || pickerOpen,
+  );
   useEffect(() => {
     void useTaskStore.persist.rehydrate();
   }, []);
-
-  // Atalho global Ctrl + K ou Cmd + K para pesquisa global.
   useEffect(() => {
     const handleGlobalShortcut = (event: KeyboardEvent) => {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
         event.preventDefault();
-        if (!event.repeat && !isTaskModalOpen && !taskPendingDelete) {
-          setIsGlobalSearchOpen((prev) => !prev);
+        if (
+          !event.repeat &&
+          !isTaskModalOpen &&
+          !taskPendingDelete &&
+          !workspaceModalOpen
+        ) {
+          if (activeProjectId) setIsGlobalSearchOpen((previous) => !previous);
+          else setPickerOpen(true);
         }
       }
     };
     window.addEventListener("keydown", handleGlobalShortcut);
     return () => window.removeEventListener("keydown", handleGlobalShortcut);
-  }, [isTaskModalOpen, taskPendingDelete]);
-
-  const activeProject = useMemo(
-    () =>
-      INITIAL_PROJECTS.find((project) => project.id === activeProjectId) ??
-      INITIAL_PROJECTS[1],
-    [activeProjectId],
-  );
-
-  const filteredTasks = useMemo(
-    () =>
-      tasks.filter(
-        (task) =>
-          matchesTaskSearch(task, searchQuery) &&
-          matchesTaskFilters(task, filters),
-      ),
-    [tasks, searchQuery, filters],
-  );
-
-  const handleCloseTopbarTab = (tabId: string) => {
-    setTopbarTabs((prev) => {
-      const next = prev.filter((tab) => tab.id !== tabId);
-      if (tabId === activeTopbarTabId && next.length > 0) {
-        setActiveTopbarTabId(next[0].id);
-      }
-      return next;
-    });
+  }, [isTaskModalOpen, taskPendingDelete, workspaceModalOpen, activeProjectId]);
+  const setSearchQuery = (value: string) => {
+    if (activeProjectId)
+      store.updateProjectPreferences(activeProjectId, { searchQuery: value });
   };
-
-  const handleSelectNav = (navId: SidebarNavId) => {
-    setActiveNav(navId);
-    if (navId === "tasks") {
-      setActiveViewTab("board");
-    }
+  const setFilters = (value: TaskFilters) => {
+    if (activeProjectId)
+      store.updateProjectPreferences(activeProjectId, { filters: value });
   };
-
+  const openSearch = () => {
+    if (activeProject) setIsGlobalSearchOpen(true);
+    else setPickerOpen(true);
+  };
   const handleOpenCreateModal = (status: TaskStatus = "todo") => {
+    if (!activeProject) return;
     setTaskToEdit(null);
     setDefaultCreateStatus(status);
     setIsTaskModalOpen(true);
   };
-
   const handleOpenEditModal = (task: TaskItem) => {
     setTaskToEdit(task);
     setDefaultCreateStatus(task.status);
     setIsTaskModalOpen(true);
   };
-
   const handleSubmitTaskModal = (payload: TaskFormPayload) => {
-    if (taskToEdit) {
-      updateTask(taskToEdit.id, payload);
-    } else {
-      createTask(payload);
-    }
+    if (taskToEdit) store.updateTask(taskToEdit.id, payload);
+    else store.createTask(payload);
     setIsTaskModalOpen(false);
     setTaskToEdit(null);
   };
-
-  const handleConfirmDelete = (taskId: string) => {
-    deleteTask(taskId);
-    setTaskPendingDelete(null);
+  const selectSearchTask = (task: TaskItem) => {
+    setIsGlobalSearchOpen(false);
+    store.updateNavigation({ activeNav: "tasks", activeViewTab: "board" });
+    handleOpenEditModal(task);
   };
-
-  const handleClearAllFilters = () => {
-    setFilters(DEFAULT_TASK_FILTERS);
-    setSearchQuery("");
-  };
-
   return (
     <div className="flex h-screen w-screen flex-col overflow-hidden bg-[#121316] text-[#eceef4]">
       <Topbar
         tabs={topbarTabs}
-        activeTabId={activeTopbarTabId}
+        activeTabId={activeProjectId}
         searchQuery={searchQuery}
-        tasks={tasks}
+        tasks={projectTasks}
         onSearchChange={setSearchQuery}
-        onSelectSearchTask={(task) => {
-          setActiveNav("tasks");
-          setActiveViewTab("board");
-          handleOpenEditModal(task);
-        }}
-        onOpenGlobalSearch={() => setIsGlobalSearchOpen(true)}
-        onSelectTab={setActiveTopbarTabId}
-        onCloseTab={handleCloseTopbarTab}
-        onToggleMobileSidebar={() => setMobileSidebarOpen((prev) => !prev)}
+        onSelectSearchTask={selectSearchTask}
+        onOpenGlobalSearch={openSearch}
+        onSelectTab={store.openProject}
+        onCloseTab={store.closeProject}
+        onNewTab={() => setPickerOpen(true)}
+        onToggleMobileSidebar={() =>
+          setMobileSidebarOpen((previous) => !previous)
+        }
       />
-
       <div className="flex min-h-0 flex-1">
         <Sidebar
           activeNav={activeNav}
           activeProjectId={activeProjectId}
-          teams={INITIAL_TEAMS}
-          projects={INITIAL_PROJECTS}
+          teams={teams}
+          projects={projects}
           mobileOpen={mobileSidebarOpen}
-          onOpenGlobalSearch={() => setIsGlobalSearchOpen(true)}
-          onSelectNav={handleSelectNav}
-          onSelectProject={(projectId) => {
-            setActiveProjectId(projectId);
-            setActiveNav("tasks");
-          }}
+          onOpenGlobalSearch={openSearch}
+          onSelectNav={(id) =>
+            store.updateNavigation({
+              activeNav: id,
+              ...(id === "tasks" ? { activeViewTab: "board" } : {}),
+            })
+          }
+          onSelectProject={store.openProject}
           onCloseMobile={() => setMobileSidebarOpen(false)}
+          teamsExpanded={navigation.teamsExpanded}
+          projectsExpanded={navigation.projectsExpanded}
+          onToggleTeams={() =>
+            store.updateNavigation({ teamsExpanded: !navigation.teamsExpanded })
+          }
+          onToggleProjects={() =>
+            store.updateNavigation({
+              projectsExpanded: !navigation.projectsExpanded,
+            })
+          }
+          taskCounts={taskCounts}
+          onCreateProject={() => setEditor({ kind: "project", item: null })}
+          onEditProject={(item) => setEditor({ kind: "project", item })}
+          onDeleteProject={(item) =>
+            setPendingDeletion({ kind: "project", item })
+          }
+          onCreateTeam={() => setEditor({ kind: "team", item: null })}
+          onEditTeam={(item) => setEditor({ kind: "team", item })}
+          onDeleteTeam={(item) => setPendingDeletion({ kind: "team", item })}
+          onManageMembers={() => setMembersOpen(true)}
         />
-
         <main className="flex min-w-0 flex-1 flex-col overflow-hidden bg-[#131418]">
           {activeNav === "tasks" ? (
-            <>
-              <ProjectHeader
-                projectName={activeProject.name}
-                onAddTaskClick={() => handleOpenCreateModal("todo")}
-              />
-              <ViewTabs
-                activeTab={activeViewTab}
-                totalTasksCount={filteredTasks.length}
-                onSelectTab={setActiveViewTab}
-              />
-
-              {activeViewTab === "board" ? (
-                <>
-                  <BoardFilterBar
-                    filters={filters}
-                    searchQuery={searchQuery}
-                    visibleCount={filteredTasks.length}
-                    totalCount={tasks.length}
-                    onChangeFilters={setFilters}
-                    onClearSearch={() => setSearchQuery("")}
-                    onClearAll={handleClearAllFilters}
-                  />
-                  <KanbanBoard
-                    columns={KANBAN_COLUMNS}
-                    allTasks={tasks}
-                    searchQuery={searchQuery}
-                    filters={filters}
-                    onCommitBoardTasks={commitBoardTasks}
-                    onAddTaskInColumn={handleOpenCreateModal}
-                    onEditTask={handleOpenEditModal}
-                    onDuplicateTask={duplicateTask}
-                    onRequestDeleteTask={setTaskPendingDelete}
-                    onChangeStatus={updateTaskStatus}
-                    onChangePriority={updateTaskPriority}
-                  />
-                </>
-              ) : (
-                <SecondaryViewNotice
-                  title={`Visualização "${VIEW_TAB_LABELS[activeViewTab]}"`}
-                  description="Esta visualização faz parte da estrutura de navegação do TaskFlow e será implementada incrementalmente nas próximas etapas."
-                  onReturnToBoard={() => setActiveViewTab("board")}
+            activeProject ? (
+              <>
+                <ProjectHeader
+                  projectName={activeProject.name}
+                  description={activeProject.description}
+                  teamName={
+                    teams.find((team) => team.id === activeProject.teamId)
+                      ?.name ?? "Sem equipe"
+                  }
+                  ownerName={
+                    members.find(
+                      (member) => member.id === activeProject.ownerId,
+                    )?.name
+                  }
+                  taskCount={projectTasks.length}
+                  onEdit={() =>
+                    setEditor({ kind: "project", item: activeProject })
+                  }
+                  onDelete={() =>
+                    setPendingDeletion({ kind: "project", item: activeProject })
+                  }
+                  onManageMembers={() => setMembersOpen(true)}
+                  onAddTaskClick={() => handleOpenCreateModal("todo")}
                 />
-              )}
-            </>
+                <ViewTabs
+                  activeTab={activeViewTab}
+                  totalTasksCount={filteredTasks.length}
+                  onSelectTab={(id) =>
+                    store.updateNavigation({ activeViewTab: id })
+                  }
+                />
+                {activeViewTab === "board" ? (
+                  <>
+                    <BoardFilterBar
+                      key={`filters-${activeProject.id}`}
+                      members={projectMembers}
+                      filters={filters}
+                      searchQuery={searchQuery}
+                      visibleCount={filteredTasks.length}
+                      totalCount={projectTasks.length}
+                      onChangeFilters={setFilters}
+                      onClearSearch={() => setSearchQuery("")}
+                      onClearAll={() =>
+                        store.updateProjectPreferences(activeProject.id, {
+                          filters: DEFAULT_TASK_FILTERS,
+                          searchQuery: "",
+                        })
+                      }
+                    />
+                    <KanbanBoard
+                      key={activeProject.id}
+                      columns={KANBAN_COLUMNS}
+                      allTasks={projectTasks}
+                      searchQuery={searchQuery}
+                      filters={filters}
+                      onCommitBoardTasks={store.commitBoardTasks}
+                      onAddTaskInColumn={handleOpenCreateModal}
+                      onEditTask={handleOpenEditModal}
+                      onDuplicateTask={store.duplicateTask}
+                      onRequestDeleteTask={setTaskPendingDelete}
+                      onChangeStatus={store.updateTaskStatus}
+                      onChangePriority={store.updateTaskPriority}
+                    />
+                  </>
+                ) : (
+                  <SecondaryViewNotice
+                    title={`Visualização "${VIEW_TAB_LABELS[activeViewTab]}"`}
+                    description="Esta visualização faz parte da estrutura de navegação do TaskFlow e será implementada incrementalmente nas próximas etapas."
+                    onReturnToBoard={() =>
+                      store.updateNavigation({ activeViewTab: "board" })
+                    }
+                  />
+                )}
+              </>
+            ) : (
+              <div className="flex flex-1 flex-col items-center justify-center gap-3 px-6 text-center">
+                <h1 className="text-[18px] font-semibold text-[#eceef4]">
+                  Nenhum projeto aberto
+                </h1>
+                <p className="text-[13px] text-[#8e919e]">
+                  Abra um projeto pela sidebar ou crie um novo para organizar
+                  suas tarefas.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setPickerOpen(true)}
+                  className="h-[34px] rounded-[8px] bg-[#5465ff] px-4 text-[12.5px] font-medium text-white hover:bg-[#6474ff]"
+                >
+                  Abrir projeto
+                </button>
+              </div>
+            )
           ) : (
             <SecondaryViewNotice
               title={`Seção "${NAV_LABELS[activeNav]}"`}
-              description="Nesta etapa, a experiência principal está concentrada no gerenciamento completo de tarefas no quadro Kanban. As demais áreas serão expandidas nos próximos ciclos."
-              onReturnToBoard={() => {
-                setActiveNav("tasks");
-                setActiveViewTab("board");
-              }}
+              description="Nesta etapa, a experiência principal está concentrada no gerenciamento de projetos, equipes e tarefas. As demais áreas serão expandidas nos próximos ciclos."
+              onReturnToBoard={() =>
+                store.updateNavigation({
+                  activeNav: "tasks",
+                  activeViewTab: "board",
+                })
+              }
             />
           )}
         </main>
       </div>
-
       <TaskFormModal
         isOpen={isTaskModalOpen}
         taskToEdit={taskToEdit}
         defaultStatus={defaultCreateStatus}
+        projects={projects}
+        teams={teams}
+        members={members}
+        activeProjectId={activeProjectId ?? ""}
         onClose={() => {
           setIsTaskModalOpen(false);
           setTaskToEdit(null);
         }}
         onSubmit={handleSubmitTaskModal}
       />
-
       <DeleteConfirmModal
         task={taskPendingDelete}
         onCancel={() => setTaskPendingDelete(null)}
-        onConfirm={handleConfirmDelete}
+        onConfirm={(id) => {
+          store.deleteTask(id);
+          setTaskPendingDelete(null);
+        }}
       />
-
       <GlobalSearchModal
+        key={activeProjectId ?? "no-project"}
         isOpen={isGlobalSearchOpen}
-        tasks={tasks}
+        tasks={projectTasks}
         initialQuery={searchQuery}
         onClose={() => setIsGlobalSearchOpen(false)}
-        onSelectTask={(task) => {
-          setIsGlobalSearchOpen(false);
-          setActiveNav("tasks");
-          setActiveViewTab("board");
-          handleOpenEditModal(task);
-        }}
+        onSelectTask={selectSearchTask}
         onCreateTask={() => handleOpenCreateModal("todo")}
       />
-
+      {editor?.kind === "project" && (
+        <ProjectEditor
+          key={editor.item?.id ?? "new-project"}
+          project={editor.item}
+          projects={projects}
+          teams={teams}
+          members={members}
+          onClose={() => setEditor(null)}
+          onSubmit={(payload) => {
+            if (editor.item) store.updateProject(editor.item.id, payload);
+            else store.createProject(payload);
+            setEditor(null);
+          }}
+        />
+      )}
+      {editor?.kind === "team" && (
+        <TeamEditor
+          key={editor.item?.id ?? "new-team"}
+          team={editor.item}
+          teams={teams}
+          members={members}
+          onClose={() => setEditor(null)}
+          onSubmit={(payload) => {
+            if (editor.item) store.updateTeam(editor.item.id, payload);
+            else store.createTeam(payload);
+            setEditor(null);
+          }}
+        />
+      )}
+      {pendingDeletion && (
+        <EntityDeleteDialog
+          key={pendingDeletion.item.id}
+          entity={pendingDeletion.item}
+          kind={pendingDeletion.kind}
+          projects={projects}
+          tasks={tasks}
+          onClose={() => setPendingDeletion(null)}
+          onConfirm={(destinationId) => {
+            if (pendingDeletion.kind === "team") {
+              store.deleteTeam(pendingDeletion.item.id);
+              setPendingDeletion(null);
+            } else if (
+              store.deleteProject(pendingDeletion.item.id, destinationId)
+            )
+              setPendingDeletion(null);
+          }}
+        />
+      )}
+      {membersOpen && (
+        <MembersManager
+          members={members}
+          teams={teams}
+          projects={projects}
+          tasks={tasks}
+          onCreate={store.createMember}
+          onUpdate={store.updateMember}
+          onDelete={store.deleteMember}
+          onClose={() => setMembersOpen(false)}
+        />
+      )}
+      {pickerOpen && (
+        <ProjectPicker
+          projects={projects}
+          teams={teams}
+          tasks={tasks}
+          onClose={() => setPickerOpen(false)}
+          onSelect={(id) => {
+            store.openProject(id);
+            setPickerOpen(false);
+          }}
+          onCreate={() => {
+            setPickerOpen(false);
+            setEditor({ kind: "project", item: null });
+          }}
+        />
+      )}
       <ToastContainer />
     </div>
   );

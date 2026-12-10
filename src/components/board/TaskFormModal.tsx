@@ -3,7 +3,8 @@
 import React, { useEffect, useState } from "react";
 import { Check, Plus, Trash2, X } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
-import { ASSIGNEE_LIST, KANBAN_COLUMNS } from "@/data/mock-data";
+import { KANBAN_COLUMNS } from "@/data/mock-data";
+import { membersForProject } from "@/lib/workspace-state";
 import { parseDisplayDateToISO } from "@/lib/date-utils";
 import type {
   Assignee,
@@ -12,9 +13,15 @@ import type {
   TaskItem,
   TaskPriority,
   TaskStatus,
+  ProjectItem,
+  TeamItem,
 } from "@/types/taskflow";
 
 interface TaskFormModalProps {
+  projects: ProjectItem[];
+  teams: TeamItem[];
+  members: Assignee[];
+  activeProjectId: string;
   isOpen: boolean;
   taskToEdit: TaskItem | null;
   defaultStatus: TaskStatus;
@@ -72,7 +79,19 @@ function TaskFormDialogContent({
   defaultStatus,
   onClose,
   onSubmit,
+  projects,
+  teams,
+  members,
+  activeProjectId,
 }: Omit<TaskFormModalProps, "isOpen">) {
+  const [projectId, setProjectId] = useState(
+    taskToEdit?.projectId ?? activeProjectId,
+  );
+  const availableMembers = membersForProject(
+    projects.find((project) => project.id === projectId),
+    { teams, members },
+    taskToEdit,
+  );
   const [title, setTitle] = useState(() => taskToEdit?.title ?? "");
   const [description, setDescription] = useState(
     () => taskToEdit?.description ?? "",
@@ -94,7 +113,7 @@ function TaskFormDialogContent({
   const [selectedAssignees, setSelectedAssignees] = useState<Assignee[]>(() =>
     taskToEdit && taskToEdit.assignees.length > 0
       ? taskToEdit.assignees
-      : [ASSIGNEE_LIST[0]],
+      : availableMembers.slice(0, 1),
   );
   const [subtasks, setSubtasks] = useState<SubtaskItem[]>(() =>
     buildInitialSubtasks(taskToEdit),
@@ -172,6 +191,7 @@ function TaskFormDialogContent({
     if (!validate()) return;
 
     onSubmit({
+      projectId,
       title,
       description,
       status,
@@ -223,6 +243,26 @@ function TaskFormDialogContent({
         className="flex flex-1 flex-col overflow-y-auto"
       >
         <div className="space-y-4 px-5 py-4">
+          <div>
+            <label
+              htmlFor="task-project-input"
+              className="mb-1.5 block text-[12px] font-medium text-[#b8bbc7]"
+            >
+              Projeto *
+            </label>
+            <select
+              id="task-project-input"
+              value={projectId}
+              onChange={(event) => setProjectId(event.target.value)}
+              className="h-[36px] w-full rounded-[8px] border border-[#282a33] bg-[#121316] px-3 text-[13px] text-[#eceef4] [color-scheme:dark] focus:border-[#5566ff] focus:outline-none"
+            >
+              {projects.map((project) => (
+                <option key={project.id} value={project.id}>
+                  {project.name}
+                </option>
+              ))}
+            </select>
+          </div>
           {/* Título */}
           <div>
             <label
@@ -407,7 +447,14 @@ function TaskFormDialogContent({
               Responsáveis <span className="text-[#df6c72]">*</span>
             </span>
             <div className="flex flex-wrap gap-1.5">
-              {ASSIGNEE_LIST.map((member) => {
+              {[
+                ...new Map(
+                  [...availableMembers, ...selectedAssignees].map((member) => [
+                    member.id,
+                    member,
+                  ]),
+                ).values(),
+              ].map((member) => {
                 const isSelected = selectedAssignees.some(
                   (item) => item.id === member.id,
                 );
@@ -415,6 +462,8 @@ function TaskFormDialogContent({
                   <button
                     key={member.id}
                     type="button"
+                    aria-label={member.name}
+                    aria-pressed={isSelected}
                     onClick={() => toggleAssignee(member)}
                     className={`flex h-[32px] items-center gap-2 rounded-[8px] border px-2.5 text-[12px] transition-colors ${
                       isSelected
@@ -434,6 +483,12 @@ function TaskFormDialogContent({
                 );
               })}
             </div>
+            {availableMembers.length === 0 && (
+              <p className="mt-2 text-[11.5px] text-[#757885]">
+                Adicione membros à equipe do projeto ou cadastre um membro em
+                Configurações.
+              </p>
+            )}
             {errors.assignees && (
               <p className="mt-1 text-[11.5px] text-[#df6c72]">
                 {errors.assignees}
@@ -551,6 +606,10 @@ export function TaskFormModal({
   defaultStatus,
   onClose,
   onSubmit,
+  projects,
+  teams,
+  members,
+  activeProjectId,
 }: TaskFormModalProps) {
   return (
     <AnimatePresence>
@@ -576,6 +635,10 @@ export function TaskFormModal({
             defaultStatus={defaultStatus}
             onClose={onClose}
             onSubmit={onSubmit}
+            projects={projects}
+            teams={teams}
+            members={members}
+            activeProjectId={activeProjectId}
           />
         </div>
       )}

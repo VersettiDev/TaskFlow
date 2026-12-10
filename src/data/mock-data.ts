@@ -56,18 +56,21 @@ export const INITIAL_TOPBAR_TABS: TopbarTab[] = [
 export const INITIAL_TEAMS: TeamItem[] = [
   {
     id: "developer",
+    memberIds: ["lucas", "rafael", "bruno"],
     name: "Desenvolvedor",
     orbStyle:
       "radial-gradient(circle at 30% 30%, #ff9eb5 0%, #e14d7b 55%, #8a1f47 100%)",
   },
   {
     id: "designer",
+    memberIds: ASSIGNEE_LIST.map((member) => member.id),
     name: "Designer",
     orbStyle:
       "radial-gradient(circle at 30% 30%, #ffd09b 0%, #ee7a35 55%, #9a3812 100%)",
   },
   {
     id: "pm",
+    memberIds: ["marina", "bruno"],
     name: "Gerente de Produto",
     orbStyle:
       "radial-gradient(circle at 30% 30%, #d4fcb3 0%, #59c97b 55%, #1d6f42 100%)",
@@ -75,9 +78,27 @@ export const INITIAL_TEAMS: TeamItem[] = [
 ];
 
 export const INITIAL_PROJECTS: ProjectItem[] = [
-  { id: "ui-preview", name: "TaskFlow Preview" },
-  { id: "minimal-finance", name: "Projeto Finanças Mínimas" },
-  { id: "relume-ai", name: "Projeto Automação IA" },
+  {
+    id: "ui-preview",
+    name: "TaskFlow Preview",
+    description: "",
+    teamId: "developer",
+    ownerId: null,
+  },
+  {
+    id: "minimal-finance",
+    name: "Projeto Finanças Mínimas",
+    description: "",
+    teamId: "designer",
+    ownerId: null,
+  },
+  {
+    id: "relume-ai",
+    name: "Projeto Automação IA",
+    description: "",
+    teamId: "pm",
+    ownerId: null,
+  },
 ];
 
 export const KANBAN_COLUMNS: KanbanColumnConfig[] = [
@@ -126,7 +147,11 @@ export const INITIAL_TASKS: TaskItem[] = [
     subtasksCount: 3,
     subtasks: [
       { id: "sub-1-1", title: "Mapear objetivos principais", completed: true },
-      { id: "sub-1-2", title: "Definir hierarquia de blocos", completed: false },
+      {
+        id: "sub-1-2",
+        title: "Definir hierarquia de blocos",
+        completed: false,
+      },
       { id: "sub-1-3", title: "Validar com stakeholders", completed: false },
     ],
   },
@@ -144,7 +169,11 @@ export const INITIAL_TASKS: TaskItem[] = [
     priority: "media",
     subtasksCount: 2,
     subtasks: [
-      { id: "sub-2-1", title: "Selecionar 6 referências de UI", completed: true },
+      {
+        id: "sub-2-1",
+        title: "Selecionar 6 referências de UI",
+        completed: true,
+      },
       { id: "sub-2-2", title: "Documentar padrões de cor", completed: false },
     ],
   },
@@ -230,7 +259,11 @@ export const INITIAL_TASKS: TaskItem[] = [
     subtasks: [
       { id: "sub-6-1", title: "Ajustar grid de 12 colunas", completed: true },
       { id: "sub-6-2", title: "Inserir mockup do painel", completed: true },
-      { id: "sub-6-3", title: "Definir contraste dos botões", completed: false },
+      {
+        id: "sub-6-3",
+        title: "Definir contraste dos botões",
+        completed: false,
+      },
       { id: "sub-6-4", title: "Revisar versão mobile", completed: false },
     ],
   },
@@ -296,7 +329,11 @@ export const INITIAL_TASKS: TaskItem[] = [
     subtasksCount: 2,
     subtasks: [
       { id: "sub-9-1", title: "Estruturar colunas do rodapé", completed: true },
-      { id: "sub-9-2", title: "Validar formulário de contato", completed: false },
+      {
+        id: "sub-9-2",
+        title: "Validar formulário de contato",
+        completed: false,
+      },
     ],
   },
 

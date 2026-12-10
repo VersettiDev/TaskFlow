@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useState } from "react";
+import React from "react";
+import { EntityActions } from "@/components/workspace/WorkspaceMenus";
 import {
   Calendar,
   ChevronDown,
@@ -20,7 +21,7 @@ import type { ProjectItem, SidebarNavId, TeamItem } from "@/types/taskflow";
 
 interface SidebarProps {
   activeNav: SidebarNavId;
-  activeProjectId: string;
+  activeProjectId: string | null;
   teams: TeamItem[];
   projects: ProjectItem[];
   mobileOpen: boolean;
@@ -28,6 +29,18 @@ interface SidebarProps {
   onSelectNav: (navId: SidebarNavId) => void;
   onSelectProject: (projectId: string) => void;
   onCloseMobile: () => void;
+  teamsExpanded: boolean;
+  projectsExpanded: boolean;
+  onToggleTeams: () => void;
+  onToggleProjects: () => void;
+  taskCounts: Record<string, number>;
+  onCreateProject: () => void;
+  onEditProject: (project: ProjectItem) => void;
+  onDeleteProject: (project: ProjectItem) => void;
+  onCreateTeam: () => void;
+  onEditTeam: (team: TeamItem) => void;
+  onDeleteTeam: (team: TeamItem) => void;
+  onManageMembers: () => void;
 }
 
 const GENERAL_NAV_ITEMS: {
@@ -52,10 +65,19 @@ export function Sidebar({
   onSelectNav,
   onSelectProject,
   onCloseMobile,
+  teamsExpanded,
+  projectsExpanded,
+  onToggleTeams,
+  onToggleProjects,
+  taskCounts,
+  onCreateProject,
+  onEditProject,
+  onDeleteProject,
+  onCreateTeam,
+  onEditTeam,
+  onDeleteTeam,
+  onManageMembers,
 }: SidebarProps) {
-  const [teamsExpanded, setTeamsExpanded] = useState(true);
-  const [projectsExpanded, setProjectsExpanded] = useState(true);
-
   const sidebarContent = (
     <aside className="flex h-full w-[216px] flex-col border-r border-[#22232a] bg-[#121316] px-2.5 py-3 select-none">
       {/* Ações rápidas */}
@@ -115,7 +137,8 @@ export function Sidebar({
           <div className="mb-1.5 flex items-center justify-between px-2">
             <button
               type="button"
-              onClick={() => setTeamsExpanded((prev) => !prev)}
+              onClick={onToggleTeams}
+              aria-expanded={teamsExpanded}
               className="flex items-center gap-1.5 text-[11.5px] font-medium text-[#757885] transition-colors hover:text-[#b8bbc7]"
             >
               {teamsExpanded ? (
@@ -128,6 +151,10 @@ export function Sidebar({
             <button
               type="button"
               aria-label="Adicionar equipe"
+              onClick={() => {
+                onCloseMobile();
+                onCreateTeam();
+              }}
               className="rounded p-0.5 text-[#757885] transition-colors hover:bg-[#1e1f25] hover:text-[#cfd2dc]"
             >
               <Plus className="h-3.5 w-3.5" />
@@ -137,17 +164,39 @@ export function Sidebar({
           {teamsExpanded && (
             <div className="space-y-0.5">
               {teams.map((team) => (
-                <button
-                  key={team.id}
-                  type="button"
-                  className="flex h-[30px] w-full items-center gap-2.5 rounded-[7px] px-2 text-[12.5px] text-[#9c9fac] transition-colors hover:bg-[#191a1f] hover:text-[#eceef4]"
-                >
-                  <span
-                    className="h-[15px] w-[15px] shrink-0 rounded-full shadow-inner"
-                    style={{ background: team.orbStyle }}
+                <div key={team.id} className="group flex items-center">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onCloseMobile();
+                      onEditTeam(team);
+                    }}
+                    aria-label={`Gerenciar equipe ${team.name}`}
+                    title={team.name}
+                    className="flex h-[30px] min-w-0 flex-1 items-center gap-2.5 rounded-[7px] px-2 text-[12.5px] text-[#9c9fac] transition-colors hover:bg-[#191a1f] hover:text-[#eceef4]"
+                  >
+                    <span
+                      className="h-[15px] w-[15px] shrink-0 rounded-full shadow-inner"
+                      style={{ background: team.orbStyle }}
+                    />
+                    <span className="truncate">{team.name}</span>
+                    <span className="ml-auto text-[10px] text-[#6e717e]">
+                      {team.memberIds.length}
+                    </span>
+                  </button>
+                  <EntityActions
+                    kind="equipe"
+                    name={team.name}
+                    onEdit={() => {
+                      onCloseMobile();
+                      onEditTeam(team);
+                    }}
+                    onDelete={() => {
+                      onCloseMobile();
+                      onDeleteTeam(team);
+                    }}
                   />
-                  <span className="truncate">{team.name}</span>
-                </button>
+                </div>
               ))}
             </div>
           )}
@@ -158,7 +207,8 @@ export function Sidebar({
           <div className="mb-1.5 flex items-center justify-between px-2">
             <button
               type="button"
-              onClick={() => setProjectsExpanded((prev) => !prev)}
+              onClick={onToggleProjects}
+              aria-expanded={projectsExpanded}
               className="flex items-center gap-1.5 text-[11.5px] font-medium text-[#757885] transition-colors hover:text-[#b8bbc7]"
             >
               {projectsExpanded ? (
@@ -171,6 +221,10 @@ export function Sidebar({
             <button
               type="button"
               aria-label="Novo projeto"
+              onClick={() => {
+                onCloseMobile();
+                onCreateProject();
+              }}
               className="rounded p-0.5 text-[#757885] transition-colors hover:bg-[#1e1f25] hover:text-[#cfd2dc]"
             >
               <Plus className="h-3.5 w-3.5" />
@@ -182,26 +236,45 @@ export function Sidebar({
               {projects.map((project) => {
                 const isActive = project.id === activeProjectId;
                 return (
-                  <button
-                    key={project.id}
-                    type="button"
-                    onClick={() => {
-                      onSelectProject(project.id);
-                      onCloseMobile();
-                    }}
-                    className={`flex h-[30px] w-full items-center gap-2.5 rounded-[7px] px-2 text-[12.5px] transition-colors ${
-                      isActive
-                        ? "font-medium text-[#f1f2f6]"
-                        : "text-[#8e919e] hover:bg-[#191a1f] hover:text-[#e2e4ec]"
-                    }`}
-                  >
-                    <ProjectSymbol
-                      className={`h-3.5 w-3.5 shrink-0 ${
-                        isActive ? "text-[#e5e7ef]" : "text-[#7a7d8a]"
+                  <div key={project.id} className="group flex items-center">
+                    <button
+                      type="button"
+                      aria-label={`Abrir projeto ${project.name}`}
+                      title={project.name}
+                      aria-current={isActive ? "page" : undefined}
+                      onClick={() => {
+                        onSelectProject(project.id);
+                        onCloseMobile();
+                      }}
+                      className={`flex h-[30px] min-w-0 flex-1 items-center gap-2.5 rounded-[7px] px-2 text-[12.5px] transition-colors ${
+                        isActive
+                          ? "font-medium text-[#f1f2f6]"
+                          : "text-[#8e919e] hover:bg-[#191a1f] hover:text-[#e2e4ec]"
                       }`}
+                    >
+                      <ProjectSymbol
+                        className={`h-3.5 w-3.5 shrink-0 ${
+                          isActive ? "text-[#e5e7ef]" : "text-[#7a7d8a]"
+                        }`}
+                      />
+                      <span className="truncate">{project.name}</span>
+                      <span className="ml-auto text-[10px] text-[#6e717e]">
+                        {taskCounts[project.id] ?? 0}
+                      </span>
+                    </button>
+                    <EntityActions
+                      kind="projeto"
+                      name={project.name}
+                      onEdit={() => {
+                        onCloseMobile();
+                        onEditProject(project);
+                      }}
+                      onDelete={() => {
+                        onCloseMobile();
+                        onDeleteProject(project);
+                      }}
                     />
-                    <span className="truncate">{project.name}</span>
-                  </button>
+                  </div>
                 );
               })}
             </div>
@@ -229,6 +302,10 @@ export function Sidebar({
         <button
           type="button"
           className="flex h-[30px] w-full items-center gap-2.5 rounded-[7px] px-2 text-[12.5px] text-[#989ba8] transition-colors hover:bg-[#191a1f] hover:text-[#eceef4]"
+          onClick={() => {
+            onCloseMobile();
+            onManageMembers();
+          }}
         >
           <Settings className="h-3.5 w-3.5 text-[#7a7d8a]" />
           <span>Configurações</span>

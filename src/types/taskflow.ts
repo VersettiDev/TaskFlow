@@ -18,6 +18,8 @@ export interface SubtaskItem {
 
 export interface TaskItem {
   id: string;
+  /** Ausente somente nos dados legados; preenchido pela migração da store. */
+  projectId?: string;
   code: string;
   title: string;
   description?: string;
@@ -33,6 +35,7 @@ export interface TaskItem {
 }
 
 export interface TaskFormPayload {
+  projectId?: string;
   title: string;
   description: string;
   status: TaskStatus;
@@ -83,11 +86,43 @@ export interface TeamItem {
   id: string;
   name: string;
   orbStyle: string;
+  memberIds: string[];
 }
 
 export interface ProjectItem {
   id: string;
   name: string;
+  description: string;
+  teamId: string | null;
+  ownerId: string | null;
+}
+
+export type ProjectPayload = Omit<ProjectItem, "id">;
+export type TeamPayload = Omit<TeamItem, "id">;
+export type MemberPayload = Pick<Assignee, "name" | "avatarBg">;
+
+export interface ProjectPreferences {
+  searchQuery: string;
+  filters: TaskFilters;
+}
+
+export interface WorkspaceNavigation {
+  activeProjectId: string | null;
+  openProjectIds: string[];
+  activeNav: SidebarNavId;
+  activeViewTab: BoardViewTabId;
+  teamsExpanded: boolean;
+  projectsExpanded: boolean;
+  projectPreferences: Record<string, ProjectPreferences>;
+}
+
+export interface PersistedWorkspaceState {
+  tasks: TaskItem[];
+  nextCodeNumber: number;
+  projects: ProjectItem[];
+  teams: TeamItem[];
+  members: Assignee[];
+  navigation: WorkspaceNavigation;
 }
 
 export type SidebarNavId =

@@ -11,7 +11,7 @@ import {
   User,
   X,
 } from "lucide-react";
-import { ASSIGNEE_LIST, KANBAN_COLUMNS } from "@/data/mock-data";
+import { KANBAN_COLUMNS } from "@/data/mock-data";
 import { formatDisplayDate } from "@/lib/date-utils";
 import { countActiveFilterGroups, getTodayISO } from "@/lib/task-filters";
 import type {
@@ -19,9 +19,11 @@ import type {
   TaskFilters,
   TaskPriority,
   TaskStatus,
+  Assignee,
 } from "@/types/taskflow";
 
 interface BoardFilterBarProps {
+  members: Assignee[];
   filters: TaskFilters;
   searchQuery: string;
   visibleCount: number;
@@ -53,6 +55,7 @@ const DEADLINE_OPTIONS: { id: DeadlineFilterPreset; label: string }[] = [
 ];
 
 export function BoardFilterBar({
+  members,
   filters,
   searchQuery,
   visibleCount,
@@ -139,10 +142,7 @@ export function BoardFilterBar({
   };
 
   return (
-    <div
-      ref={containerRef}
-      className="flex flex-col gap-2 px-4 pt-2.5 pb-0.5"
-    >
+    <div ref={containerRef} className="flex flex-col gap-2 px-4 pt-2.5 pb-0.5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         {/* Botões combináveis de filtro */}
         <div className="flex flex-wrap items-center gap-1.5">
@@ -289,7 +289,7 @@ export function BoardFilterBar({
 
             {openPopover === "assignee" && (
               <div className="absolute top-[33px] left-0 z-40 w-[225px] rounded-[9px] border border-[#2c2e38] bg-[#181920] p-1.5 shadow-2xl">
-                {ASSIGNEE_LIST.map((member) => {
+                {members.map((member) => {
                   const checked = filters.assigneeIds.includes(member.id);
                   return (
                     <button
@@ -413,8 +413,9 @@ export function BoardFilterBar({
         {hasAnyActive && (
           <div className="flex items-center gap-2">
             <span className="text-[11.5px] text-[#7d808e]">
-              Exibindo <strong className="text-[#d4d6df]">{visibleCount}</strong>{" "}
-              de {totalCount}
+              Exibindo{" "}
+              <strong className="text-[#d4d6df]">{visibleCount}</strong> de{" "}
+              {totalCount}
             </span>
             <button
               type="button"
@@ -496,7 +497,7 @@ export function BoardFilterBar({
           })}
 
           {filters.assigneeIds.map((assigneeId) => {
-            const member = ASSIGNEE_LIST.find((item) => item.id === assigneeId);
+            const member = members.find((item) => item.id === assigneeId);
             return (
               <span
                 key={assigneeId}

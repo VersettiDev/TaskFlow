@@ -19,7 +19,7 @@ import type { TaskItem, TopbarTab } from "@/types/taskflow";
 
 interface TopbarProps {
   tabs: TopbarTab[];
-  activeTabId: string;
+  activeTabId: string | null;
   searchQuery: string;
   tasks: TaskItem[];
   onSearchChange: (value: string) => void;
@@ -28,6 +28,7 @@ interface TopbarProps {
   onSelectTab: (tabId: string) => void;
   onCloseTab: (tabId: string) => void;
   onToggleMobileSidebar: () => void;
+  onNewTab: () => void;
 }
 
 export function Topbar({
@@ -41,13 +42,16 @@ export function Topbar({
   onSelectTab,
   onCloseTab,
   onToggleMobileSidebar,
+  onNewTab,
 }: TopbarProps) {
   const [searchFocused, setSearchFocused] = useState(false);
   const searchBoxRef = useRef<HTMLDivElement>(null);
 
   const quickResults = useMemo(() => {
     if (!searchQuery.trim()) return [];
-    return tasks.filter((task) => matchesTaskSearch(task, searchQuery)).slice(0, 6);
+    return tasks
+      .filter((task) => matchesTaskSearch(task, searchQuery))
+      .slice(0, 6);
   }, [tasks, searchQuery]);
 
   const showQuickDropdown = searchFocused && searchQuery.trim().length > 0;
@@ -69,7 +73,7 @@ export function Topbar({
   return (
     <header className="flex h-[48px] shrink-0 items-center justify-between border-b border-[#22232a] bg-[#121316] px-3">
       {/* Bloco esquerdo: marca TaskFlow + busca alinhada à sidebar */}
-      <div className="flex items-center gap-2.5">
+      <div className="flex min-w-0 flex-1 items-center gap-2.5">
         <button
           type="button"
           onClick={onToggleMobileSidebar}
@@ -187,33 +191,59 @@ export function Topbar({
         </div>
 
         {/* Abas abertas na topbar */}
-        <div className="hidden items-center gap-1.5 sm:flex">
+        <div
+          role="tablist"
+          aria-label="Projetos abertos"
+          className="hidden min-w-0 items-center gap-1.5 overflow-x-auto sm:flex"
+        >
           {tabs.map((tab) => {
             const isActive = tab.id === activeTabId;
             return (
-              <div
-                key={tab.id}
-                onClick={() => onSelectTab(tab.id)}
-                role="button"
-                tabIndex={0}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" || e.key === " ") {
-                    e.preventDefault();
-                    onSelectTab(tab.id);
-                  }
-                }}
-                className={`group flex h-[30px] cursor-pointer items-center gap-2 rounded-[7px] border px-2.5 text-[12px] transition-colors select-none ${
-                  isActive
-                    ? "border-[#31333e] bg-[#21232b] font-medium text-[#f0f1f6]"
-                    : "border-[#25262e] bg-[#17181c] text-[#9ea1ae] hover:bg-[#1d1e24] hover:text-[#d5d7e0]"
-                }`}
-              >
-                {tab.icon === "code" ? (
-                  <Code2 className="h-3.5 w-3.5 text-[#7d808d]" />
-                ) : (
-                  <Tag className="h-3.5 w-3.5 fill-current text-[#cfd2dc]" />
-                )}
-                <span className="max-w-[130px] truncate">{tab.label}</span>
+              <div key={tab.id} className="flex shrink-0 items-center">
+                <button
+                  type="button"
+                  onClick={() => onSelectTab(tab.id)}
+                  role="tab"
+                  aria-label={tab.label}
+                  aria-selected={isActive}
+                  onKeyDown={(event) => {
+                    if (
+                      event.key === "ArrowRight" ||
+                      event.key === "ArrowLeft"
+                    ) {
+                      event.preventDefault();
+                      const index = tabs.findIndex(
+                        (item) => item.id === tab.id,
+                      );
+                      const next =
+                        tabs[
+                          (index +
+                            (event.key === "ArrowRight" ? 1 : -1) +
+                            tabs.length) %
+                            tabs.length
+                        ];
+                      onSelectTab(next.id);
+                      event.currentTarget
+                        .closest('[role="tablist"]')
+                        ?.querySelector<HTMLElement>(
+                          `[role="tab"][aria-label="${CSS.escape(next.label)}"]`,
+                        )
+                        ?.focus();
+                    }
+                  }}
+                  className={`group flex h-[30px] cursor-pointer items-center gap-2 rounded-l-[7px] border border-r-0 pl-2.5 pr-1.5 text-[12px] transition-colors select-none ${
+                    isActive
+                      ? "border-[#31333e] bg-[#21232b] font-medium text-[#f0f1f6]"
+                      : "border-[#25262e] bg-[#17181c] text-[#9ea1ae] hover:bg-[#1d1e24] hover:text-[#d5d7e0]"
+                  }`}
+                >
+                  {tab.icon === "code" ? (
+                    <Code2 className="h-3.5 w-3.5 text-[#7d808d]" />
+                  ) : (
+                    <Tag className="h-3.5 w-3.5 fill-current text-[#cfd2dc]" />
+                  )}
+                  <span className="max-w-[130px] truncate">{tab.label}</span>
+                </button>
                 <button
                   type="button"
                   onClick={(e) => {
@@ -221,7 +251,7 @@ export function Topbar({
                     onCloseTab(tab.id);
                   }}
                   aria-label={`Fechar aba ${tab.label}`}
-                  className="ml-1 flex h-4 w-4 items-center justify-center rounded text-[#6e717e] transition-colors hover:bg-[#2c2e38] hover:text-[#eceef4]"
+                  className={`flex h-[30px] w-6 items-center justify-center rounded-r-[7px] border border-l-0 text-[#6e717e] transition-colors hover:text-[#eceef4] ${isActive ? "border-[#31333e] bg-[#21232b]" : "border-[#25262e] bg-[#17181c]"}`}
                 >
                   <X className="h-3 w-3" />
                 </button>
@@ -232,7 +262,8 @@ export function Topbar({
           <button
             type="button"
             aria-label="Nova aba"
-            className="flex h-[30px] w-[30px] items-center justify-center rounded-[7px] border border-[#25262e] bg-[#17181c] text-[#8d909c] transition-colors hover:bg-[#1f2128] hover:text-[#eceef4]"
+            onClick={onNewTab}
+            className="flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-[7px] border border-[#25262e] bg-[#17181c] text-[#8d909c] transition-colors hover:bg-[#1f2128] hover:text-[#eceef4]"
           >
             <Plus className="h-3.5 w-3.5" />
           </button>
