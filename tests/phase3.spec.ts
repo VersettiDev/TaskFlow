@@ -180,7 +180,10 @@ test("arraste por teclado e menu contextual não interferem entre si", async ({ 
   await seed(page);
   await card(page, "TF-01").focus();
   await page.keyboard.press("Space");
+  // Aguarde a ativação do sensor e a prévia antes de confirmar o arraste.
+  await expect(card(page, "TF-01")).toHaveAttribute("aria-pressed", "true");
   await page.keyboard.press("ArrowDown");
+  await expect(codes(column(page, "Pendente"))).toHaveText(["NOVA-02", "TF-01", "SKY-03"]);
   await page.keyboard.press("Space");
   await expect(codes(column(page, "Pendente"))).toHaveText(["NOVA-02", "TF-01", "SKY-03"]);
   await page.getByRole("button", { name: "Abrir ações da tarefa TF-01", exact: true }).focus();

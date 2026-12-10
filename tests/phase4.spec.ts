@@ -421,7 +421,7 @@ test("fechar aba ativa escolhe uma vizinha válida e persiste a navegação", as
   await page.getByRole("button", { name: "Lista 1", exact: true }).click();
   await page.reload();
   await expect(
-    page.getByText('Visualização "Lista"', { exact: true }),
+    page.getByRole("table", { name: "Tarefas do projeto", exact: true }),
   ).toBeVisible();
   await expect(
     page.getByRole("button", { name: "Equipes", exact: true }),
