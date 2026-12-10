@@ -1,4 +1,9 @@
-import { parseDisplayDateToISO } from "@/lib/date-utils";
+import {
+  addDaysISO,
+  isValidISODate,
+  localDateToISO,
+  parseDisplayDateToISO,
+} from "@/lib/date-utils";
 import type { TaskFilters, TaskItem } from "@/types/taskflow";
 
 export const DEFAULT_TASK_FILTERS: TaskFilters = {
@@ -10,24 +15,12 @@ export const DEFAULT_TASK_FILTERS: TaskFilters = {
 };
 
 export function getTaskDueDateISO(task: TaskItem): string {
-  return task.dueDateISO ?? parseDisplayDateToISO(task.dueDate);
+  const due = task.dueDateISO || parseDisplayDateToISO(task.dueDate);
+  return isValidISODate(due) ? due : "";
 }
 
 export function getTodayISO(): string {
-  const now = new Date();
-  const y = now.getFullYear();
-  const m = String(now.getMonth() + 1).padStart(2, "0");
-  const d = String(now.getDate()).padStart(2, "0");
-  return `${y}-${m}-${d}`;
-}
-
-function addDaysISO(baseISO: string, days: number): string {
-  const [y, m, d] = baseISO.split("-").map(Number);
-  const date = new Date(y, m - 1, d + days);
-  const ny = date.getFullYear();
-  const nm = String(date.getMonth() + 1).padStart(2, "0");
-  const nd = String(date.getDate()).padStart(2, "0");
-  return `${ny}-${nm}-${nd}`;
+  return localDateToISO(new Date());
 }
 
 /**
@@ -52,10 +45,7 @@ export function matchesTaskFilters(
   task: TaskItem,
   filters: TaskFilters,
 ): boolean {
-  if (
-    filters.statuses.length > 0 &&
-    !filters.statuses.includes(task.status)
-  ) {
+  if (filters.statuses.length > 0 && !filters.statuses.includes(task.status)) {
     return false;
   }
 
@@ -76,6 +66,11 @@ export function matchesTaskFilters(
   if (filters.deadlinePreset !== "all") {
     const dueISO = getTaskDueDateISO(task);
     const todayISO = getTodayISO();
+    if (
+      !dueISO &&
+      (filters.deadlinePreset !== "custom" || filters.customDateISO)
+    )
+      return false;
 
     switch (filters.deadlinePreset) {
       case "overdue":

@@ -5,7 +5,8 @@ import { Check, Plus, Trash2, X } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { KANBAN_COLUMNS } from "@/data/mock-data";
 import { membersForProject } from "@/lib/workspace-state";
-import { parseDisplayDateToISO } from "@/lib/date-utils";
+import { isValidISODate } from "@/lib/date-utils";
+import { getTaskDueDateISO, getTodayISO } from "@/lib/task-filters";
 import type {
   Assignee,
   SubtaskItem,
@@ -25,6 +26,7 @@ interface TaskFormModalProps {
   isOpen: boolean;
   taskToEdit: TaskItem | null;
   defaultStatus: TaskStatus;
+  defaultDueDateISO?: string;
   onClose: () => void;
   onSubmit: (payload: TaskFormPayload) => void;
 }
@@ -77,6 +79,7 @@ function buildInitialSubtasks(taskToEdit: TaskItem | null): SubtaskItem[] {
 function TaskFormDialogContent({
   taskToEdit,
   defaultStatus,
+  defaultDueDateISO,
   onClose,
   onSubmit,
   projects,
@@ -107,8 +110,8 @@ function TaskFormDialogContent({
   );
   const [dueDateISO, setDueDateISO] = useState(() =>
     taskToEdit
-      ? (taskToEdit.dueDateISO ?? parseDisplayDateToISO(taskToEdit.dueDate))
-      : "2026-11-10",
+      ? getTaskDueDateISO(taskToEdit)
+      : (defaultDueDateISO ?? getTodayISO()),
   );
   const [selectedAssignees, setSelectedAssignees] = useState<Assignee[]>(() =>
     taskToEdit && taskToEdit.assignees.length > 0
@@ -175,7 +178,7 @@ function TaskFormDialogContent({
     if (!organization.trim()) {
       nextErrors.organization = "Informe a organização ou cliente.";
     }
-    if (!dueDateISO || Number.isNaN(Date.parse(dueDateISO))) {
+    if (!isValidISODate(dueDateISO)) {
       nextErrors.dueDateISO = "Selecione um prazo válido.";
     }
     if (selectedAssignees.length === 0) {
@@ -604,6 +607,7 @@ export function TaskFormModal({
   isOpen,
   taskToEdit,
   defaultStatus,
+  defaultDueDateISO,
   onClose,
   onSubmit,
   projects,
@@ -630,9 +634,10 @@ export function TaskFormModal({
           />
 
           <TaskFormDialogContent
-            key={`${taskToEdit?.id ?? "new"}-${defaultStatus}`}
+            key={`${taskToEdit?.id ?? "new"}-${defaultStatus}-${defaultDueDateISO ?? ""}`}
             taskToEdit={taskToEdit}
             defaultStatus={defaultStatus}
+            defaultDueDateISO={defaultDueDateISO}
             onClose={onClose}
             onSubmit={onSubmit}
             projects={projects}
